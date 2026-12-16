@@ -1,0 +1,4 @@
+base: compact
+size_body: 9.75
+heading_style: bold
+skills_layout: comma-list
