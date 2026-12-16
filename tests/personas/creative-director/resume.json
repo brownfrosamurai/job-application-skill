@@ -1,0 +1,12 @@
+{"kind": "resume",
+ "profile": {"name": "Maya Lindqvist", "contact": ["maya.lindqvist@example.com", "416-555-0167", "Toronto, ON"], "portfolio": "https://mayalindqvist.example.com", "headline": "Creative Director"},
+ "employer": "Practice",
+ "sections": [
+  {"id": "summary", "title": "Profile", "type": "paragraph", "text": "Creative director with 11 years leading integrated campaigns for retail, food and public-sector brands. Builds small teams that ship work clients keep running for years."},
+  {"id": "skills", "title": "Skills", "type": "labeled", "items": [["Craft", "Brand campaigns, art direction, copy review, video"], ["Leadership", "Team of 9, pitches, client presenting"], ["Tools", "Figma, Adobe CC, Keynote"]]},
+  {"id": "experience", "title": "Experience", "type": "entries", "entries": [
+   {"org": "Northlight Agency", "title": "Creative Director", "location": "Toronto", "dates": "2020 – Present", "bullets": ["Led a 9-person creative team across 14 integrated campaigns a year.", "Won 6 of 9 new-business pitches in 2023, adding $2.1M in annual fees.", "Directed a grocery rebrand that lifted aided awareness 18 points in 12 months."]},
+   {"org": "Field & Form", "title": "Associate Creative Director", "location": "Toronto", "dates": "2016 – 2020", "bullets": ["Ran art direction for a transit safety campaign shown in 3 cities.", "Mentored 4 junior designers, 3 promoted within two years."]},
+   {"org": "Studio Halde", "title": "Art Director", "location": "Montréal", "dates": "2013 – 2016", "bullets": ["Designed packaging systems for 2 national food brands."]}]},
+  {"id": "education", "title": "Education", "type": "lines", "lines": ["BDes Graphic Design, OCAD University, 2013"]},
+  {"id": "awards", "title": "Awards", "type": "list", "items": ["Applied Arts Award, 2022", "ADCC Silver, 2019"]}]}

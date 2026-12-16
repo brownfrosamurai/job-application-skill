@@ -1,0 +1,7 @@
+base: custom
+columns: 2
+sidebar_side: left
+sidebar_sections: [skills, education, awards]
+heading_style: colored
+accent_color: "#1F3A5F"
+contact_layout: two-line
