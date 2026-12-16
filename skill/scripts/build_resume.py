@@ -273,12 +273,82 @@ def render(content: dict, style: Style, size: float, margin_in: float) -> bytes:
     return buf.getvalue()
 
 
-def render_two_columns(content, style, st, m, buf, meta) -> bytes:  # implemented in Task 4
-    raise NotImplementedError("two-column layout")
+GAP = 14  # points between sidebar and main column
+
+
+def _height(flowables: list, width: float) -> float:
+    total = 0.0
+    for f in flowables:
+        total += f.wrap(width, 10_000)[1] + f.getSpaceBefore() + f.getSpaceAfter()
+    return total
+
+
+def _two_col_geometry(content: dict, style: Style, st: dict, m: float):
+    pw, ph = page_size(style)
+    width, height = pw - 2 * m, ph - 2 * m
+    head = header(content, st, style)
+    head_h = _height(head, width) + 4
+    side_w = width * style.sidebar_width - GAP / 2
+    main_w = width - side_w - GAP
+    side_x = m if style.sidebar_side == "left" else m + main_w + GAP
+    main_x = m + side_w + GAP if style.sidebar_side == "left" else m
+    body_h = height - head_h
+    return head, head_h, side_w, main_w, side_x, main_x, body_h, width
+
+
+def _split_sections(content: dict, style: Style):
+    secs = ordered_sections(content, style)
+    side = [s for s in secs if s["id"] in style.sidebar_sections]
+    main = [s for s in secs if s["id"] not in style.sidebar_sections]
+    return side, main
+
+
+def render_two_columns(content, style, st, m, buf, meta) -> bytes:
+    pw, ph = page_size(style)
+    head, head_h, side_w, main_w, side_x, main_x, body_h, width = _two_col_geometry(content, style, st, m)
+    side, main = _split_sections(content, style)
+    pad = dict(leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
+    f_head = Frame(m, ph - m - head_h, width, head_h, id="head", **pad)
+    f_side = Frame(side_x, m, side_w, body_h, id="side", **pad)
+    f_main = Frame(main_x, m, main_w, body_h, id="main", **pad)
+    f_later = Frame(m, m, width, ph - 2 * m, id="later", **pad)
+    accent = HexColor(style.accent_color)
+    rule_x = (side_x + side_w + GAP / 2) if style.sidebar_side == "left" else (main_x + main_w + GAP / 2)
+
+    def first_page(canvas, doc):
+        canvas.saveState()
+        canvas.setStrokeColor(accent)
+        canvas.setLineWidth(0.5)
+        canvas.line(rule_x, m, rule_x, m + body_h - 2)
+        canvas.restoreState()
+
+    doc = BaseDocTemplate(buf, pagesize=(pw, ph), leftMargin=m, rightMargin=m, topMargin=m, bottomMargin=m, **meta)
+    doc.addPageTemplates([PageTemplate(id="first", frames=[f_head, f_side, f_main], onPage=first_page),
+                          PageTemplate(id="later", frames=[f_later])])
+    story = head + [NextPageTemplate("later"), FrameBreak()]
+    for s in side:
+        story += section_flowables(s, st, style, side_w, narrow=True)
+    story.append(FrameBreak())
+    for s in main:
+        story += section_flowables(s, st, style, main_w)
+    doc.build(story)
+    return buf.getvalue()
 
 
 def sidebar_overflow(content: dict, style: Style, size: float, margin_in: float) -> list:
-    return []
+    """Sidebar sections that don't fit the page-1 sidebar (they would spill into the main column)."""
+    if content["kind"] != "resume" or style.columns != 2:
+        return []
+    regular, bold = register_fonts(style.font)
+    st = make_styles(size, style, regular, bold)
+    _, _, side_w, _, _, _, body_h, _ = _two_col_geometry(content, style, st, margin_in * inch)
+    side, _ = _split_sections(content, style)
+    used, over = 0.0, []
+    for s in side:
+        used += _height(section_flowables(s, st, style, side_w, narrow=True), side_w)
+        if used > body_h:
+            over.append(s["id"])
+    return over
 
 
 def pdf_pages(pdf: bytes) -> int:
