@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""Read an attached resume (.pdf or .docx) and report its text plus layout FACTS as JSON.
+
+  inspect_resume.py RESUME.(pdf|docx)
+
+The script reports what it sees; Claude decides the style from these facts (references/styles.md)
+and the user confirms a short summary. Facts: readable/reason, text, page_size, pages, fonts
+(by share of characters, with serif/sans family), body_size, colors (non-black text), heading_lines,
+column_hint, date_hint. An unreadable file (scan, text boxes, corrupt) returns readable=false with a
+reason and exit 0. An unsupported file type exits 4.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from collections import Counter
+from dataclasses import asdict, dataclass, field
+from typing import Optional
+
+SERIF_HINTS = ("times", "georgia", "garamond", "cambria", "serif", "book", "minion", "caslon",
+               "baskerville", "palatino", "didot", "bodoni", "merriweather", "playfair")
+YEAR = re.compile(r"(?<!\d)(19|20)\d\d(?!\d)")
+
+
+@dataclass
+class Facts:
+    readable: bool = True
+    reason: str = ""
+    text: str = ""
+    page_size: str = "other"
+    pages: int = 0
+    fonts: list = field(default_factory=list)
+    body_size: Optional[float] = None
+    colors: list = field(default_factory=list)
+    heading_lines: list = field(default_factory=list)
+    column_hint: dict = field(default_factory=lambda: {"columns": 1, "split_x": None, "side_of_narrow": None})
+    date_hint: str = "unknown"
+
+
+def family_of(font_name: str) -> str:
+    n = (font_name or "").lower()
+    if "sans" in n:
+        return "sans"
+    return "serif" if any(h in n for h in SERIF_HINTS) else "sans"
+
+
+def clean_font(name: str) -> str:
+    name = re.sub(r"^[A-Z]{6}\+", "", name or "")  # subset prefix
+    return re.sub(r"[-,](Bold|Italic|Regular|BoldItalic|Oblique|BoldOblique|Roman|Medium|Light|Semibold|SemiBold)\b.*$", "", name)
+
+
+def round_q(x: float) -> float:
+    return round(x * 4) / 4
+
+
+def page_size_name(w_in: float, h_in: float) -> str:
+    w, h = sorted((w_in, h_in))
+    if abs(w - 8.5) < 0.06 and abs(h - 11) < 0.06:
+        return "letter"
+    if abs(w - 8.27) < 0.06 and abs(h - 11.69) < 0.06:
+        return "a4"
+    return "other"
+
+
+def font_shares(counter: Counter) -> list:
+    total = sum(counter.values()) or 1
+    return [{"name": n, "family": family_of(n), "share": round(c / total, 3)} for n, c in counter.most_common()]
+
+
+def date_hint_from_lines(lines: list) -> str:
+    votes = Counter()
+    for line in lines:
+        text = line.strip()
+        if not YEAR.search(text):
+            continue
+        words = text.split()
+        first_year = YEAR.search(text)
+        if len(words) <= 4 and all(YEAR.search(w) or not re.search(r"[A-Za-z]{4,}", w) or w.lower() in ("present", "current", "now") for w in words):
+            votes["own-line"] += 1
+        elif first_year.start() <= 2 and re.search(r"[A-Za-z]{3,}", text[first_year.end():]):
+            votes["left-column"] += 1
+        elif first_year.start() > len(text) * 0.5:
+            votes["inline-right"] += 1
+    if not votes:
+        return "unknown"
+    kind, n = votes.most_common(1)[0]
+    return kind if n >= 2 else "unknown"
+
+
+def is_heading(text: str, size: float, bold: bool, body: Optional[float], styled: bool = False) -> bool:
+    words = text.split()
+    if not words or len(words) > 4 or YEAR.search(text) or "@" in text:
+        return False
+    caps = text.isupper() and any(c.isalpha() for c in text)
+    bigger = body is not None and size is not None and size > body + 0.5
+    return styled or bold or caps or bigger
+
+
+# ---------- PDF ----------
+
+def _hex(color) -> Optional[str]:
+    if color is None:
+        return None
+    if isinstance(color, (int, float)):
+        color = (color,)
+    c = list(color)
+    if len(c) == 1:
+        return None  # grayscale: treat as black/grey text
+    if len(c) == 4:  # CMYK
+        k = c[3]
+        c = [(1 - c[0]) * (1 - k), (1 - c[1]) * (1 - k), (1 - c[2]) * (1 - k)]
+    if len(c) != 3:
+        return None
+    r, g, b = (max(0, min(255, round(v * 255))) for v in c)
+    if max(r, g, b) < 40:
+        return None  # black / near black
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
+def inspect_pdf(path: str) -> Facts:
+    import pdfplumber
+    facts = Facts()
+    try:
+        doc = pdfplumber.open(path)
+    except Exception:
+        return Facts(readable=False, reason="file could not be opened")
+    with doc:
+        facts.pages = len(doc.pages)
+        if not doc.pages:
+            return Facts(readable=False, reason="file could not be opened")
+        first = doc.pages[0]
+        facts.page_size = page_size_name(float(first.width) / 72, float(first.height) / 72)
+        fonts, sizes, colors = Counter(), Counter(), Counter()
+        texts = []
+        for page in doc.pages:
+            for ch in page.chars:
+                if not ch["text"].strip():
+                    continue
+                fonts[clean_font(ch.get("fontname", ""))] += 1
+                sizes[round_q(float(ch.get("size", 0)))] += 1
+                hx = _hex(ch.get("non_stroking_color"))
+                if hx:
+                    colors[hx] += 1
+            texts.append(page.extract_text() or "")
+        facts.text = "\n".join(texts).strip()
+        if not facts.text:
+            return Facts(readable=False, reason="no selectable text (scanned or image-only)",
+                         pages=facts.pages, page_size=facts.page_size)
+        facts.fonts = font_shares(fonts)
+        facts.body_size = sizes.most_common(1)[0][0] if sizes else None
+        facts.colors = [c for c, _ in colors.most_common()]
+        lines = first.extract_text_lines(return_chars=True)
+        heads = []
+        for ln in lines:
+            chars = [c for c in ln["chars"] if c["text"].strip()]
+            if not chars:
+                continue
+            size = max(float(c["size"]) for c in chars)
+            bold = sum("bold" in c.get("fontname", "").lower() for c in chars) > len(chars) / 2
+            if is_heading(ln["text"], size, bold, facts.body_size):
+                heads.append({"text": ln["text"].strip(), "size": round_q(size), "bold": bold,
+                              "caps": ln["text"].isupper(), "color": _hex(chars[0].get("non_stroking_color"))})
+        facts.heading_lines = heads
+        facts.column_hint = pdf_columns(first)
+        facts.date_hint = date_hint_from_lines([ln["text"] for ln in lines])
+    return facts
+
+
+def pdf_columns(page) -> dict:
+    W, H = float(page.width), float(page.height)
+    words = [w for w in page.extract_words() if float(w["top"]) > H * 0.18]
+    single = {"columns": 1, "split_x": None, "side_of_narrow": None}
+    if len(words) < 20:
+        return single
+    covered = [False] * (int(W) + 1)
+    for w in words:
+        for x in range(int(w["x0"]), min(int(w["x1"]) + 1, len(covered))):
+            covered[x] = True
+    lo, hi, need = int(W * 0.15), int(W * 0.85), W * 0.015  # ~9pt: tight gutters exist
+    best, run_start = None, None
+    for x in range(lo, hi + 1):
+        if not covered[x]:
+            run_start = x if run_start is None else run_start
+            if x - run_start + 1 >= need and (best is None or x - run_start > best[1] - best[0]):
+                best = (run_start, x)
+        else:
+            run_start = None
+    if not best:
+        return single
+    split = (best[0] + best[1]) / 2
+    left = sum(1 for w in words if w["x1"] <= split)
+    right = sum(1 for w in words if w["x0"] >= split)
+    if min(left, right) < len(words) * 0.15:
+        return single
+    return {"columns": 2, "split_x": round(split, 1), "side_of_narrow": "left" if split < W / 2 else "right"}
+
+
+# ---------- DOCX ----------
+
+def inspect_docx(path: str) -> Facts:
+    try:
+        from docx import Document
+        doc = Document(path)
+    except Exception:
+        return Facts(readable=False, reason="file could not be opened")
+    facts = Facts(pages=0)
+    sec = doc.sections[0]
+    if sec.page_width and sec.page_height:
+        facts.page_size = page_size_name(sec.page_width.inches, sec.page_height.inches)
+    normal = doc.styles["Normal"].font
+    default_font = normal.name or "Calibri"
+    default_size = normal.size.pt if normal.size else 11.0
+
+    paragraphs = list(doc.paragraphs)
+    for table in doc.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                paragraphs += cell.paragraphs
+    texts = [p.text for p in paragraphs if p.text.strip()]
+    facts.text = "\n".join(texts)
+    xml = doc.element.xml
+    if len(facts.text.split()) < 50 and "txbxContent" in xml:
+        return Facts(readable=False, reason="text is inside text boxes", page_size=facts.page_size)
+    if not facts.text.strip():
+        return Facts(readable=False, reason="no text found", page_size=facts.page_size)
+
+    fonts, sizes, colors = Counter(), Counter(), Counter()
+    heads = []
+    for p in paragraphs:
+        runs = [r for r in p.runs if r.text.strip()]
+        for r in runs:
+            n = len(r.text.strip())
+            fonts[r.font.name or (p.style.font.name if p.style is not None and p.style.font.name else default_font)] += n
+            sizes[round_q(r.font.size.pt if r.font.size else default_size)] += n
+            rgb = r.font.color.rgb if r.font.color is not None and r.font.color.type is not None else None
+            if rgb is not None and str(rgb) != "000000":
+                colors[f"#{rgb}"] += n
+    facts.fonts = font_shares(fonts)
+    facts.body_size = sizes.most_common(1)[0][0] if sizes else default_size
+    facts.colors = [c for c, _ in colors.most_common()]
+    for p in paragraphs:
+        runs = [r for r in p.runs if r.text.strip()]
+        if not runs:
+            continue
+        size = max((r.font.size.pt if r.font.size else default_size) for r in runs)
+        bold = any(r.bold for r in runs)
+        styled = p.style is not None and p.style.name.lower().startswith(("heading", "title"))
+        if is_heading(p.text.strip(), size, bold, facts.body_size, styled):
+            rgb = runs[0].font.color.rgb if runs[0].font.color is not None and runs[0].font.color.type is not None else None
+            heads.append({"text": p.text.strip(), "size": round_q(size), "bold": bold, "caps": p.text.isupper(),
+                          "color": f"#{rgb}" if rgb is not None and str(rgb) != "000000" else None})
+    facts.heading_lines = heads
+    facts.column_hint = docx_columns(doc, sec)
+    facts.date_hint = date_hint_from_lines(texts)
+    return facts
+
+
+def docx_columns(doc, sec) -> dict:
+    single = {"columns": 1, "split_x": None, "side_of_narrow": None}
+    try:
+        text_w = (sec.page_width - sec.left_margin - sec.right_margin).inches
+    except Exception:
+        text_w = None
+    for table in doc.tables:
+        if not table.rows or len(table.rows[0].cells) < 2:
+            continue
+        cells = table.rows[0].cells
+        widths = [c.width.inches if c.width is not None else None for c in cells]
+        known = [w for w in widths if w]
+        if text_w and known and len(known) == len(widths) and sum(known) < text_w * 0.8:
+            continue
+        side = None
+        if len(known) >= 2:
+            side = "left" if known[0] < known[-1] else "right"
+        return {"columns": 2, "split_x": None, "side_of_narrow": side}
+    if len(sec._sectPr.xpath("./w:cols[@w:num='2']")):
+        return {"columns": 2, "split_x": None, "side_of_narrow": None}
+    return single
+
+
+# ---------- entry points ----------
+
+def inspect_resume(path: str) -> Facts:
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".pdf":
+        return inspect_pdf(path)
+    if ext == ".docx":
+        return inspect_docx(path)
+    raise ValueError(f"unsupported file type '{ext}': attach a .pdf or .docx")
+
+
+def main(argv: list) -> int:
+    if len(argv) != 1:
+        print(__doc__, file=sys.stderr)
+        return 4
+    try:
+        facts = inspect_resume(argv[0])
+    except ValueError as e:
+        print(f"INPUT ERROR: {e}", file=sys.stderr)
+        return 4
+    print(json.dumps(asdict(facts), ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

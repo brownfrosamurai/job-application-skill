@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+from conftest import contact_hits
+from fixtures.make_fixtures import fixture_docx, fixture_image_pdf, fixture_pdf
+from inspect_resume import inspect_resume
+from style import Style
+
+ROOT = Path(__file__).resolve().parent.parent
+INSPECTOR = ROOT / "skill" / "scripts" / "inspect_resume.py"
+EXTERNAL = ROOT / "tests" / "fixtures" / "external"
+_labels_file = EXTERNAL / "labels.yaml"
+EXTERNAL_LABELS = yaml.safe_load(_labels_file.read_text()) if _labels_file.exists() else {}
+EXTERNAL_FILES = [EXTERNAL / n for n in EXTERNAL_LABELS]
+
+
+def run_inspect(path):
+    return subprocess.run([sys.executable, str(INSPECTOR), str(path)], capture_output=True, text=True)
+
+
+def test_builder_two_col_pdf():
+    f = inspect_resume(fixture_pdf(Style(columns=2)))
+    assert f.readable and f.column_hint["columns"] == 2 and f.column_hint["side_of_narrow"] == "left"
+
+
+def test_builder_single_col_pdf():
+    assert inspect_resume(fixture_pdf(Style())).column_hint["columns"] == 1
+
+
+def test_builder_pdf_facts():
+    f = inspect_resume(fixture_pdf(Style(font="liberation-serif")))
+    assert f.page_size == "letter" and f.fonts[0]["family"] == "serif" and f.body_size == 10.5
+    assert any(h["text"] == "EXPERIENCE" for h in f.heading_lines)
+
+
+def test_docx_serif_and_size():
+    f = inspect_resume(fixture_docx(font="Georgia", size=11))
+    assert (f.fonts[0]["family"], f.body_size) == ("serif", 11.0)
+
+
+def test_docx_page_size_a4():
+    assert inspect_resume(fixture_docx(a4=True)).page_size == "a4"
+
+
+def test_docx_table_layout():
+    assert inspect_resume(fixture_docx(table_layout=True)).column_hint["columns"] == 2
+
+
+def test_docx_heading_color():
+    f = inspect_resume(fixture_docx(heading_rgb="1F4E79"))
+    assert "#1F4E79" in f.colors and any(h["color"] == "#1F4E79" for h in f.heading_lines)
+
+
+def test_image_only_pdf_unreadable():
+    f = inspect_resume(fixture_image_pdf())
+    assert not f.readable and "scanned" in f.reason
+
+
+def test_textbox_docx_unreadable():
+    f = inspect_resume(fixture_docx(textboxes=True))
+    assert not f.readable and "text boxes" in f.reason
+
+
+def test_corrupt_file_unreadable(tmp_path):
+    p = tmp_path / "cv.pdf"
+    p.write_bytes(b"not a pdf")
+    assert inspect_resume(str(p)).reason == "file could not be opened"
+
+
+def test_corrupt_docx_unreadable(tmp_path):
+    p = tmp_path / "cv.docx"
+    p.write_bytes(b"not a zip")
+    assert inspect_resume(str(p)).reason == "file could not be opened"
+
+
+def test_cli_json(tmp_path):
+    p = run_inspect(fixture_docx())
+    assert p.returncode == 0 and json.loads(p.stdout)["readable"] is True
+
+
+def test_cli_unsupported_ext(tmp_path):
+    f = tmp_path / "cv.pages"
+    f.write_bytes(b"x")
+    assert run_inspect(f).returncode == 4
+
+
+@pytest.mark.skipif(not EXTERNAL_LABELS, reason="add fake-data resumes + labels.yaml to tests/fixtures/external/ (plan Task 0)")
+@pytest.mark.parametrize("name", list(EXTERNAL_LABELS) or ["none"])
+def test_external_fixtures_match_labels(name):
+    label = EXTERNAL_LABELS[name]
+    f = inspect_resume(str(EXTERNAL / name))
+    assert f.readable and f.column_hint["columns"] == label["columns"]
+    assert f.page_size == label["page_size"] and f.fonts[0]["family"] == label["family"]
+
+
+@pytest.mark.skipif(not EXTERNAL_LABELS, reason="no external fixtures yet")
+def test_external_fixtures_contain_no_contact_data():
+    assert all(contact_hits([inspect_resume(str(p)).text]) == [] for p in EXTERNAL_FILES)
+
+
+def test_builder_two_col_right_sidebar_pdf():
+    f = inspect_resume(fixture_pdf(Style(columns=2, sidebar_side="right"), name="two-col-right.pdf"))
+    assert f.column_hint["columns"] == 2 and f.column_hint["side_of_narrow"] == "right"
