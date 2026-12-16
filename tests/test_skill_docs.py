@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import re
+
+from conftest import SKILL
+from style import STYLE_FIELDS
+
+SKILL_MD = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+REFERENCES = {p.name: p.read_text(encoding="utf-8") for p in (SKILL / "references").glob("*.md")}
+SKILL_TEXT = SKILL_MD + "\n".join(REFERENCES.values())
+BUILD_MD = REFERENCES.get("build.md", "")
+STYLES_MD = REFERENCES.get("styles.md", "")
+TEMPLATE = SKILL / "assets" / "vault-template" / "Job Search"
+EXPECTED_REFS = {"setup.md", "scoring.md", "vault.md", "styles.md", "build.md", "cover_letter.md"}
+
+
+def missing_paths(text: str) -> list:
+    refs = set(re.findall(r"`((?:references|scripts|assets)/[^`\s]+)`", text))
+    return sorted(r for r in refs if not (SKILL / r.rstrip("/")).exists())
+
+
+def vault_names_in(text: str) -> set:
+    return set(re.findall(r"`([A-Z][A-Za-z ]+\.md)`", text)) - {"SKILL.md"}
+
+
+def template_note_names() -> set:
+    return {p.name for p in TEMPLATE.iterdir()}
+
+
+def test_all_references_exist():
+    assert EXPECTED_REFS <= set(REFERENCES)
+
+
+def test_referenced_files_exist():
+    assert missing_paths(SKILL_TEXT) == []
+
+
+def test_banned_words_listed():
+    assert all(w in SKILL_TEXT for w in ["leverage", "spearhead", "utilize", "seamless"])
+
+
+def test_exit_codes_documented():
+    assert all(f"Exit {n}" in BUILD_MD for n in (2, 3, 4))
+    assert "SIDEBAR_OVERFLOW" in BUILD_MD and "FITS_AT_SMALLER" in STYLES_MD
+
+
+def test_vault_names_match_template():
+    assert vault_names_in(SKILL_TEXT) <= template_note_names()
+
+
+def test_style_fields_documented():
+    assert [f for f in STYLE_FIELDS if f"`{f}`" not in STYLES_MD] == []
+
+
+def test_risk_ids_documented():
+    assert all(f"`{i}`" in STYLES_MD for i in ("two-columns", "dates-left-column"))
+
+
+def test_lean_sizes():
+    assert len(SKILL_MD.split()) < 1800
+    assert {n: len(t.split()) for n, t in REFERENCES.items() if len(t.split()) >= 1500} == {}
+
+
+def test_version_line_instruction():
+    assert "Skill version" in SKILL_MD
+
+
+def test_description_triggers():
+    desc = re.search(r"^description: (.+)$", SKILL_MD, re.M).group(1)
+    assert all(k in desc for k in ["job posting", "set me up", "apply", "tailor", "cover letter", "style"])

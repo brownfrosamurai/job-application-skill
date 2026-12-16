@@ -1,0 +1,57 @@
+# Building the PDFs
+
+1. Write the content JSON (schema below) to a file in your working folder.
+2. Save their style: write the text of `Resume Style.md` to a file next to it (the builder reads the
+   yaml block straight from the note).
+3. Run `python3 <skill folder>/scripts/build_resume.py content.json style.md <File name>.pdf`.
+4. Offer the PDF as a download. If the filesystem connection can save PDFs into their vault, also
+   save it to `Job Search/Job Postings/` and say so.
+
+The builder uses fonts bundled with the skill and checks every font is readable by application
+systems. It keeps their font size; it never shrinks text unless you pass `--allow-shrink` (only after
+they agree). Output is quiet: one `Pages: …` line and one `ATS_RISKS: …` line. Add `--text` only when
+you need to check the reading order.
+
+## Content JSON
+```json
+{"kind": "resume",
+ "profile": {"name": "…", "contact": ["email", "phone", "city, region"], "portfolio": "url or null", "headline": "optional, e.g. Creative Director"},
+ "employer": "…",
+ "sections": [
+   {"id": "summary", "title": "Summary", "type": "paragraph", "text": "…"},
+   {"id": "skills", "title": "Skills", "type": "labeled", "items": [["Label", "a, b, c"]]},
+   {"id": "experience", "title": "Experience", "type": "entries", "entries": [{"org": "", "title": "", "location": "", "dates": "", "bullets": [""]}]},
+   {"id": "education", "title": "Education", "type": "lines", "lines": [""]},
+   {"id": "certifications", "title": "Licenses & Certifications", "type": "list", "items": [""]}]}
+```
+Section `type` is one of paragraph, labeled, entries, lines, list. Use their own section titles and
+ids for anything else (e.g. `{"id": "awards", "title": "Awards", "type": "list", ...}`). Every role
+in `Master Resume.md` appears; older or less relevant roles get fewer bullets, never removal (a
+missing role looks like a gap). Empty fields are fine: the builder drops them cleanly.
+
+Cover letter:
+```json
+{"kind": "letter", "profile": {…}, "employer": "…", "date": "Month D, YYYY", "salutation": "Dear … ,",
+ "paragraphs": ["…", "…"], "closing": "Sincerely,"}
+```
+
+## What the exit codes mean
+- **Exit 0:** done. Read `ATS_RISKS` and make suggestions per `references/styles.md`.
+- **Exit 2:** it doesn't fit `max_pages` at their size. Cut in this order, then rebuild once:
+  1. older or least relevant roles down to one bullet; 2. the weakest bullet in each remaining role;
+  3. tighten wording or merge two related bullets; 4. drop a projects or extra section that carries no
+  requirement. Never cut a fact by making it vaguer. If it still doesn't fit, or cutting would lose a
+  strong bullet, use the `FITS_AT_SMALLER` line to offer smaller text (the `smaller-font` suggestion).
+  `SIDEBAR_OVERFLOW: <ids>` means the sidebar is too full: trim those sections, or with their OK move
+  one of them to the main column (remove it from `sidebar_sections` for this build).
+- **Exit 3:** a font isn't readable by application systems. Stop: don't send that PDF. Rebuild with
+  `font: helvetica` in the style file for this build, and tell them the font was swapped.
+- **Exit 4:** the content or style is invalid; the message names the key. Fix the JSON, or fix that
+  line in the style note (tell them if you removed a key they added by hand, e.g. an unknown
+  `colour:`), and rebuild.
+
+## File names
+`<last_name>_Resume_<Employer>.pdf` and `<last_name>_CoverLetter_<Employer>.pdf`, with spaces and
+punctuation removed (`Okafor_Resume_StantecInc.pdf`). `last_name` comes from `Profile.md`. If they
+already have a file for that employer for a different role, add a short role word
+(`Okafor_Resume_Stantec_PM.pdf`). A one-column copy made from a suggestion adds `_OneColumn`.
