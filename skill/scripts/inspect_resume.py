@@ -133,7 +133,7 @@ def inspect_pdf(path: str) -> Facts:
         first = doc.pages[0]
         facts.page_size = page_size_name(float(first.width) / 72, float(first.height) / 72)
         fonts, sizes, colors = Counter(), Counter(), Counter()
-        texts = []
+        texts, heads, line_texts = [], [], []
         for page in doc.pages:
             for ch in page.chars:
                 if not ch["text"].strip():
@@ -143,37 +143,80 @@ def inspect_pdf(path: str) -> Facts:
                 hx = _hex(ch.get("non_stroking_color"))
                 if hx:
                     colors[hx] += 1
-            texts.append(page.extract_text() or "")
-        facts.text = "\n".join(texts).strip()
+            for region, side in page_regions(page):
+                texts.append(region.extract_text() or "")
+                for ln in region.extract_text_lines(return_chars=True):
+                    line_texts.append(ln["text"])
+                    if page is first:
+                        heads.append((ln, side))
+        facts.text = "\n".join(t for t in texts if t).strip()
         if not facts.text:
             return Facts(readable=False, reason="no selectable text (scanned or image-only)",
                          pages=facts.pages, page_size=facts.page_size)
         facts.fonts = font_shares(fonts)
         facts.body_size = sizes.most_common(1)[0][0] if sizes else None
         facts.colors = [c for c, _ in colors.most_common()]
-        lines = first.extract_text_lines(return_chars=True)
-        heads = []
-        for ln in lines:
+        found = []
+        for ln, side in heads:
             chars = [c for c in ln["chars"] if c["text"].strip()]
             if not chars:
                 continue
             size = max(float(c["size"]) for c in chars)
             bold = sum("bold" in c.get("fontname", "").lower() for c in chars) > len(chars) / 2
             if is_heading(ln["text"], size, bold, facts.body_size):
-                heads.append({"text": ln["text"].strip(), "size": round_q(size), "bold": bold,
-                              "caps": ln["text"].isupper(), "color": _hex(chars[0].get("non_stroking_color"))})
-        facts.heading_lines = heads
+                found.append({"text": ln["text"].strip(), "size": round_q(size), "bold": bold,
+                              "caps": ln["text"].isupper(), "color": _hex(chars[0].get("non_stroking_color")),
+                              "x0": round(float(ln["x0"]), 1), "side": side})
+        facts.heading_lines = found
         facts.column_hint = pdf_columns(first)
-        facts.date_hint = date_hint_from_lines([ln["text"] for ln in lines])
+        facts.date_hint = date_hint_from_lines(line_texts)
     return facts
 
 
+def page_regions(page) -> list:
+    """(region, side) pieces of a page in reading order: a full-width header, then each column.
+
+    Two-column pages are split at the gutter so the text of the two columns never interleaves.
+    The header is every line near the top that crosses the gutter (name and contact blocks
+    usually do); a layout with the name inside the sidebar has no header region.
+    """
+    W, H = float(page.width), float(page.height)
+    gutter = pdf_gutter(page)
+    if not gutter:
+        return [(page, "full")]
+    lo, hi = gutter
+    mid = (lo + hi) / 2
+    lo, hi = lo + 2, hi - 2  # column text may touch the gutter's edges; header lines cross its middle
+    header_bottom = 0.0
+    for ln in page.extract_text_lines(return_chars=True):
+        if float(ln["top"]) > H * 0.25:
+            break
+        if any(lo <= float(c["x0"]) <= hi or lo <= float(c["x1"]) <= hi or (float(c["x0"]) < lo and float(c["x1"]) > hi)
+               for c in ln["chars"]):
+            header_bottom = max(header_bottom, float(ln["bottom"]))
+    regions = []
+    if header_bottom > 0:
+        regions.append((page.within_bbox((0, 0, W, header_bottom + 0.5)), "full"))
+    regions.append((page.within_bbox((0, header_bottom + 0.5, mid, H)), "left"))
+    regions.append((page.within_bbox((mid, header_bottom + 0.5, W, H)), "right"))
+    return regions
+
+
 def pdf_columns(page) -> dict:
+    W = float(page.width)
+    gutter = pdf_gutter(page)
+    if not gutter:
+        return {"columns": 1, "split_x": None, "side_of_narrow": None}
+    split = (gutter[0] + gutter[1]) / 2
+    return {"columns": 2, "split_x": round(split, 1), "side_of_narrow": "left" if split < W / 2 else "right"}
+
+
+def pdf_gutter(page):
+    """The empty vertical band between two columns, as (x_left, x_right), or None."""
     W, H = float(page.width), float(page.height)
     words = [w for w in page.extract_words() if float(w["top"]) > H * 0.18]
-    single = {"columns": 1, "split_x": None, "side_of_narrow": None}
     if len(words) < 20:
-        return single
+        return None
     covered = [False] * (int(W) + 1)
     for w in words:
         for x in range(int(w["x0"]), min(int(w["x1"]) + 1, len(covered))):
@@ -188,13 +231,13 @@ def pdf_columns(page) -> dict:
         else:
             run_start = None
     if not best:
-        return single
+        return None
     split = (best[0] + best[1]) / 2
     left = sum(1 for w in words if w["x1"] <= split)
     right = sum(1 for w in words if w["x0"] >= split)
     if min(left, right) < len(words) * 0.15:
-        return single
-    return {"columns": 2, "split_x": round(split, 1), "side_of_narrow": "left" if split < W / 2 else "right"}
+        return None
+    return (float(best[0]), float(best[1] + 1))
 
 
 # ---------- DOCX ----------
@@ -205,7 +248,7 @@ def inspect_docx(path: str) -> Facts:
         doc = Document(path)
     except Exception:
         return Facts(readable=False, reason="file could not be opened")
-    facts = Facts(pages=0)
+    facts = Facts(pages=None)  # Word files have no fixed page count until rendered
     sec = doc.sections[0]
     if sec.page_width and sec.page_height:
         facts.page_size = page_size_name(sec.page_width.inches, sec.page_height.inches)
@@ -218,7 +261,21 @@ def inspect_docx(path: str) -> Facts:
         for row in table.rows:
             for cell in row.cells:
                 paragraphs += cell.paragraphs
-    texts = [p.text for p in paragraphs if p.text.strip()]
+    header_paras = []
+    for section in doc.sections:
+        for part in (section.header, section.footer):
+            try:
+                header_paras += [p for p in part.paragraphs if p.text.strip()]
+            except Exception:
+                pass
+    paragraphs = header_paras + paragraphs
+    texts = []
+    seen_cells = set()
+    for p in paragraphs:
+        key = id(p._p)
+        if p.text.strip() and key not in seen_cells:  # merged cells repeat the same paragraph
+            seen_cells.add(key)
+            texts.append(p.text)
     facts.text = "\n".join(texts)
     xml = doc.element.xml
     if len(facts.text.split()) < 50 and "txbxContent" in xml:
@@ -263,17 +320,23 @@ def docx_columns(doc, sec) -> dict:
         text_w = (sec.page_width - sec.left_margin - sec.right_margin).inches
     except Exception:
         text_w = None
+    body_words = sum(len(p.text.split()) for p in doc.paragraphs)
     for table in doc.tables:
-        if not table.rows or len(table.rows[0].cells) < 2:
+        rows = [r for r in table.rows if len({id(c._tc) for c in r.cells}) >= 2]  # skip merged rows
+        if not rows:
             continue
-        cells = table.rows[0].cells
+        table_words = sum(len(c.text.split()) for r in table.rows for c in {id(c._tc): c for c in r.cells}.values())
+        # A layout table holds most of the resume; small tables for job lines or skills grids don't count.
+        if table_words < (table_words + body_words) * 0.6:
+            continue
+        row = max(rows, key=lambda r: len({id(c._tc) for c in r.cells}))
+        cells = list({id(c._tc): c for c in row.cells}.values())
         widths = [c.width.inches if c.width is not None else None for c in cells]
-        known = [w for w in widths if w]
-        if text_w and known and len(known) == len(widths) and sum(known) < text_w * 0.8:
+        if text_w and all(widths) and sum(widths) < text_w * 0.8:
             continue
         side = None
-        if len(known) >= 2:
-            side = "left" if known[0] < known[-1] else "right"
+        if all(widths) and len(widths) >= 2 and abs(widths[0] - widths[-1]) > 0.1:
+            side = "left" if widths[0] < widths[-1] else "right"
         return {"columns": 2, "split_x": None, "side_of_narrow": side}
     if len(sec._sectPr.xpath("./w:cols[@w:num='2']")):
         return {"columns": 2, "split_x": None, "side_of_narrow": None}

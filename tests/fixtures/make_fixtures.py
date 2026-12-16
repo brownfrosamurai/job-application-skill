@@ -45,7 +45,8 @@ def fixture_image_pdf() -> str:
 
 
 def fixture_docx(font: str = "Calibri", size: float = 10.5, table_layout: bool = False,
-                 heading_rgb: str | None = None, textboxes: bool = False, a4: bool = False) -> str:
+                 heading_rgb: str | None = None, textboxes: bool = False, a4: bool = False,
+                 job_table: bool = False, merged_header: bool = False, header_contact: bool = False) -> str:
     doc = Document()
     sec = doc.sections[0]
     if a4:
@@ -72,17 +73,30 @@ def fixture_docx(font: str = "Calibri", size: float = 10.5, table_layout: bool =
                + "</w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>")
         doc.element.body.append(parse_xml(xml))
     elif table_layout:
-        table = doc.add_table(rows=1, cols=2)
-        left, right = table.rows[0].cells
+        table = doc.add_table(rows=2 if merged_header else 1, cols=2)
+        if merged_header:
+            top = table.rows[0].cells[0].merge(table.rows[0].cells[1])
+            para(top, "Jordan Reyes", heading=True)
+        left, right = table.rows[-1].cells
         left.width, right.width = Inches(2.2), Inches(4.8)
         for line in LINES[:2] + ["SKILLS", "Scheduling, budgets, permitting, ArcGIS"]:
             para(left, line, heading=line.isupper())
         for line in LINES[2:]:
             para(right, line, heading=line.isupper())
     else:
-        for line in LINES:
+        lines = LINES[2:] if header_contact else LINES
+        if header_contact:
+            for line in LINES[:2]:
+                para(sec.header, line)
+        for line in lines:
             para(doc, line, heading=line.isupper())
-    name = f"docx-{font}-{size}-{'tbl' if table_layout else 'flat'}-{heading_rgb or 'k'}-{'tb' if textboxes else 'n'}-{'a4' if a4 else 'us'}.docx"
+        if job_table:
+            t = doc.add_table(rows=2, cols=2)
+            for row, (org, dates) in zip(t.rows, [("Okafor Environmental, Project Manager", "2019 – Present"),
+                                                    ("Prairie Water Group, Scientist", "2016 – 2019")]):
+                para(row.cells[0], org)
+                para(row.cells[1], dates)
+    name = f"docx-{font}-{size}-{'tbl' if table_layout else 'flat'}-{heading_rgb or 'k'}-{'tb' if textboxes else 'n'}-{'a4' if a4 else 'us'}-{int(job_table)}{int(merged_header)}{int(header_contact)}.docx"
     p = _out(name)
     doc.save(str(p))
     return str(p)

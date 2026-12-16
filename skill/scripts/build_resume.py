@@ -111,6 +111,35 @@ def validate_content(content: dict) -> None:
         need = {"paragraph": "text", "labeled": "items", "entries": "entries", "lines": "lines", "list": "items"}[s["type"]]
         if need not in s:
             raise ContentError(f"sections[{i}] ({s['id']}) needs '{need}'")
+        _check_shape(s, f"sections[{i}] ({s['id']})")
+
+
+def _is_str_list(v) -> bool:
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+
+def _check_shape(s: dict, where: str) -> None:
+    kind = s["type"]
+    if kind == "paragraph" and not isinstance(s["text"], str):
+        raise ContentError(f"{where}.text must be a string")
+    if kind in ("lines", "list"):
+        key = "lines" if kind == "lines" else "items"
+        if not _is_str_list(s[key]):
+            raise ContentError(f"{where}.{key} must be a list of strings")
+    if kind == "labeled":
+        if not (isinstance(s["items"], list) and all(_is_str_list(x) and len(x) == 2 for x in s["items"])):
+            raise ContentError(f'{where}.items must be a list of ["Label", "values"] pairs')
+    if kind == "entries":
+        if not isinstance(s["entries"], list):
+            raise ContentError(f"{where}.entries must be a list")
+        for j, e in enumerate(s["entries"]):
+            if not isinstance(e, dict):
+                raise ContentError(f"{where}.entries[{j}] must be an object with org, title, location, dates, bullets")
+            for k in ("org", "title", "location", "dates"):
+                if e.get(k) is not None and not isinstance(e[k], str):
+                    raise ContentError(f"{where}.entries[{j}].{k} must be a string")
+            if not _is_str_list(e.get("bullets", [])):
+                raise ContentError(f"{where}.entries[{j}].bullets must be a list of strings")
 
 
 # ---------- text helpers ----------
@@ -208,7 +237,8 @@ def entry_flowables(e: dict, st: dict, style: Style, width: float, bchar: str) -
 
 
 def section_flowables(s: dict, st: dict, style: Style, width: float, narrow: bool = False) -> list:
-    if s["type"] == "labeled" and style.skills_layout == "none":
+    is_skills = s["type"] == "labeled" and s["id"] == "skills"
+    if is_skills and style.skills_layout == "none":
         return []
     body = st["side"] if narrow else st["body"]
     bul = st["sidebul"] if narrow else st["bul"]
@@ -217,7 +247,7 @@ def section_flowables(s: dict, st: dict, style: Style, width: float, narrow: boo
     if s["type"] == "paragraph":
         out.append(Paragraph(t(s["text"]), body))
     elif s["type"] == "labeled":
-        if style.skills_layout == "comma-list":
+        if is_skills and style.skills_layout == "comma-list":
             out.append(Paragraph(t(", ".join(v for _, v in s["items"])), body))
         else:
             out += [Paragraph(f"<b>{t(k)}:</b> {t(v)}", body) for k, v in s["items"]]

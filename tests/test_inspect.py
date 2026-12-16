@@ -108,3 +108,30 @@ def test_external_fixtures_contain_no_contact_data():
 def test_builder_two_col_right_sidebar_pdf():
     f = inspect_resume(fixture_pdf(Style(columns=2, sidebar_side="right"), name="two-col-right.pdf"))
     assert f.column_hint["columns"] == 2 and f.column_hint["side_of_narrow"] == "right"
+
+
+# --- final-review fixes ---
+def test_two_col_pdf_text_keeps_columns_apart():
+    f = inspect_resume(fixture_pdf(Style(columns=2), name="two-col-text.pdf"))
+    lines = f.text.splitlines()
+    assert not any("Scheduling" in l and "Environmental project manager" in l for l in lines)
+    assert f.text.index("SKILLS") < f.text.index("EDUCATION") < f.text.index("SUMMARY")
+    sides = {h["text"]: h["side"] for h in f.heading_lines}
+    assert sides.get("SKILLS") == "left" and sides.get("SUMMARY") == "right"
+
+
+def test_docx_small_table_in_one_column_resume():
+    assert inspect_resume(fixture_docx(job_table=True)).column_hint["columns"] == 1
+
+
+def test_docx_layout_table_with_merged_header_side():
+    f = inspect_resume(fixture_docx(table_layout=True, merged_header=True))
+    assert f.column_hint == {"columns": 2, "split_x": None, "side_of_narrow": "left"}
+
+
+def test_docx_header_text_included():
+    assert "jordan.reyes@example.com" in inspect_resume(fixture_docx(header_contact=True)).text
+
+
+def test_docx_pages_unknown():
+    assert inspect_resume(fixture_docx()).pages is None

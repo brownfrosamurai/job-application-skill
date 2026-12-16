@@ -29,15 +29,24 @@ Section ids are whatever the content uses: summary, skills, experience, educatio
 projects, or their own (e.g. `clinical`, `portfolio`, `awards`). Section titles come from their resume.
 
 ## Built-in styles
-- **classic:** one column, sans-serif 10.5pt, CAPS headings with a line, dates at the end of the job line.
-- **modern:** like classic with navy (#1F4E79) bold headings and the portfolio link on its own line.
-- **compact:** 9.75pt, bold headings, skills as one list; fits more on a page.
+- **classic:** one column, sans-serif 10.5pt, CAPS headings with a line, dates at the end of the job
+  line. Exact values: every field at its default (`heading_style: caps-rule`, `accent_color: #000000`,
+  `size_body: 10.5`, `skills_layout: labeled-lines`, `contact_layout: one-line`).
+- **modern:** navy coloured headings and the portfolio link on its own line. Exact values:
+  `heading_style: colored`, `accent_color: #1F4E79`, `contact_layout: two-line`.
+- **compact:** smaller text, bold headings, skills as one list; fits more on a page. Exact values:
+  `size_body: 9.75`, `heading_style: bold`, `skills_layout: comma-list`.
+
+The yaml block in `Resume Style.md` lists every field, so a preset's values only apply when you write
+them: switching preset means setting `base` **and** each of that preset's exact values above (and, for
+classic, resetting those fields to the defaults). `accent_color` only shows with
+`heading_style: colored` and on the column divider.
 
 ## From facts to a style (setup, "make it look like this")
 Start from classic, then set each field from `inspect_resume.py` facts:
 - `columns`: `column_hint.columns`. If 2, `sidebar_side` = `column_hint.side_of_narrow` (default left);
-  put in the sidebar the sections whose headings sit on the narrow side of `split_x` (from their
-  resume's text order: sidebar sections usually come first or last). Width 0.30 unless obviously wider.
+  `sidebar_sections` = the sections whose `heading_lines` have `side` equal to the narrow side (each
+  heading line has `side`: full, left or right, and `x0`). Width 0.30 unless obviously wider.
 - `font`: the top font's `family` (serif → liberation-serif, sans → liberation-sans).
 - `size_body`: `body_size`, clamped to 9.0–12.0.
 - `heading_style` and `accent_color`: from `heading_lines`. A non-black colour on headings → `colored`
@@ -45,7 +54,8 @@ Start from classic, then set each field from `inspect_resume.py` facts:
   Bold and not caps → bold.
 - `date_position`: `date_hint` (unknown → inline-right, and say so in the summary).
 - `section_order` and titles: the order of their headings.
-- `page_size`: `page_size` (other → from their country). `max_pages`: their page count, at most 2.
+- `page_size`: `page_size` (other → from their country). `max_pages`: their page count (`pages`), at
+  most 2. If `pages` is null (Word files), use 1, or 2 if their resume text runs past about 700 words.
 - `contact_layout`: two-line if their contact block is two lines or has a portfolio line.
 Anything you set without a fact behind it, say in the summary ("I couldn't tell where your dates sit,
 so I put them at the end of each job line").

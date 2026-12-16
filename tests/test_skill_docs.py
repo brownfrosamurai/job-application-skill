@@ -68,3 +68,15 @@ def test_version_line_instruction():
 def test_description_triggers():
     desc = re.search(r"^description: (.+)$", SKILL_MD, re.M).group(1)
     assert all(k in desc for k in ["job posting", "set me up", "apply", "tailor", "cover letter", "style"])
+
+
+def test_presets_documented_exactly():
+    import yaml
+    for p in (SKILL / "assets" / "styles").glob("*.yaml"):
+        for k, v in yaml.safe_load(p.read_text()).items():
+            if k != "base":
+                assert f"`{k}: {v}`" in STYLES_MD, (p.name, k, v)
+
+
+def test_docx_page_count_rule_documented():
+    assert "pages" in REFERENCES["setup.md"] and "pages` is null" in STYLES_MD

@@ -94,3 +94,39 @@ def test_a4_page_size():
 
 def test_letter_one_page_single_column():
     assert build(LETTER_BASIC, Style(columns=2)).pages == 1
+
+
+# --- final-review fixes: content shape validation (I1) ---
+from build_helpers import BASIC as _B  # noqa: E402
+import copy as _copy  # noqa: E402
+
+
+def _mut(fn):
+    c = _copy.deepcopy(_B); fn(c); return c
+
+
+def test_bullets_as_string_exit_4(tmp_path):
+    c = _mut(lambda c: c["sections"][2]["entries"][0].__setitem__("bullets", "One bullet"))
+    assert run_cli(c, "base: classic", tmp_path).returncode == 4
+
+
+def test_lines_as_string_exit_4(tmp_path):
+    c = _mut(lambda c: c["sections"][3].__setitem__("lines", "BSc X"))
+    assert run_cli(c, "base: classic", tmp_path).returncode == 4
+
+
+def test_labeled_items_as_dicts_exit_4(tmp_path):
+    c = _mut(lambda c: c["sections"][1].__setitem__("items", [{"label": "A", "items": "b"}]))
+    assert run_cli(c, "base: classic", tmp_path).returncode == 4
+
+
+def test_entries_as_strings_exit_4(tmp_path):
+    c = _mut(lambda c: c["sections"][2].__setitem__("entries", ["Okafor, PM"]))
+    assert run_cli(c, "base: classic", tmp_path).returncode == 4
+
+
+# --- re-graded minor: skills_layout none drops only the skills section ---
+def test_skills_layout_none_keeps_other_labeled_sections():
+    c = with_section(BASIC, {"id": "languages", "title": "Languages", "type": "labeled", "items": [["French", "fluent"]]})
+    t = build(c, Style(skills_layout="none")).text
+    assert "LANGUAGES" in t and "SKILLS" not in t
