@@ -29,3 +29,9 @@ def test_no_denylisted_terms_in_repo():
     if not DENYLIST.exists():
         pytest.skip(".privacy-denylist not present (kept only on the maintainer's machine)")
     assert denylist_hits(repo_text_files(), load_denylist()) == []
+
+
+def test_readme_doc_links_exist():
+    from conftest import ROOT
+    links = re.findall(r"\]\((docs/[^)]+)\)", (ROOT / "README.md").read_text())
+    assert links and [l for l in links if not (ROOT / l).exists()] == []
