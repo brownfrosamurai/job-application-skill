@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from build_helpers import (BASIC, HUGE, LETTER_BASIC, LONG, fonts_used, page_box, run_cli, with_bullet,
+                           with_entry, with_name, with_profile, with_section, without)
+from build_resume import ats_font_problems, build
+from style import Style
+
+
+def test_basic_resume_fits_one_page():
+    assert build(BASIC, Style()).pages == 1
+
+
+def test_fonts_embedded_with_tounicode():
+    assert ats_font_problems(build(BASIC, Style()).pdf) == []
+
+
+def test_helvetica_fallback_passes_font_check():
+    assert ats_font_problems(build(BASIC, Style(font="helvetica")).pdf) == []
+
+
+def test_serif_font():
+    assert "LiberationSerif" in fonts_used(build(BASIC, Style(font="liberation-serif")).pdf)
+
+
+def test_section_order_followed():
+    t = build(BASIC, Style(section_order=["education", "experience"])).text
+    assert t.index("EDUCATION") < t.index("EXPERIENCE")
+
+
+def test_custom_section_title_kept():
+    assert "LICENSES & CERTIFICATIONS" in build(BASIC, Style()).text
+
+
+def test_bold_markup_stripped():
+    assert "**" not in build(with_bullet(BASIC, "Led **12** shoots"), Style()).text
+
+
+def test_entry_missing_fields_no_dangling_separators():
+    t = build(with_entry(BASIC, {"org": "Freelance", "title": "", "location": "", "dates": "2021 – Present", "bullets": []}), Style()).text
+    assert "Freelance | 2021 – Present" in t and "|  |" not in t and not re.search(r"\|\s*$", t, re.M)
+
+
+def test_non_ascii_round_trips():
+    assert "Zoë Brûlé" in build(with_name(BASIC, "Zoë Brûlé"), Style()).text
+
+
+def test_sparse_profile_header():
+    c = with_profile(BASIC, {"name": "Adaeze", "contact": ["adaeze@example.com"], "portfolio": None})
+    assert build(c, Style()).text.splitlines()[:2] == ["Adaeze", "adaeze@example.com"]
+
+
+def test_no_silent_shrink():
+    r = build(LONG, Style())
+    assert r.pages == 2 and r.size == 10.5 and r.fits_at is not None
+
+
+def test_allow_shrink_fits():
+    r = build(LONG, Style(), allow_shrink=True)
+    assert r.pages == 1 and r.size < 10.5
+
+
+def test_overflow_exit_2(tmp_path):
+    p = run_cli(HUGE, "base: classic", tmp_path)
+    assert p.returncode == 2 and "FITS_AT_SMALLER: none" in p.stdout
+
+
+def test_bad_style_exit_4(tmp_path):
+    assert run_cli(BASIC, "columns: 3", tmp_path).returncode == 4
+
+
+def test_bad_content_exit_4(tmp_path):
+    assert run_cli(without(BASIC, "profile"), "base: classic", tmp_path).returncode == 4
+
+
+def test_unknown_section_type_exit_4(tmp_path):
+    assert run_cli(with_section(BASIC, {"id": "x", "title": "X", "type": "table"}), "base: classic", tmp_path).returncode == 4
+
+
+def test_quiet_by_default(tmp_path):
+    assert "EXPERIENCE" not in run_cli(BASIC, "base: classic", tmp_path).stdout
+
+
+def test_text_flag_prints_text(tmp_path):
+    assert "EXPERIENCE" in run_cli(BASIC, "base: classic", tmp_path, "--text").stdout
+
+
+def test_a4_page_size():
+    assert page_box(build(BASIC, Style(page_size="a4")).pdf) == pytest.approx((595.3, 841.9), abs=1)
+
+
+def test_letter_one_page_single_column():
+    assert build(LETTER_BASIC, Style(columns=2)).pages == 1

@@ -17,7 +17,7 @@ It never invents experience: every line on your resume comes from your own notes
 ## For maintainers
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+python3 -m venv .venv   # Python 3.10+ (reportlab 4+ needs it) && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/pytest
 scripts/release.sh --dry-run
 ```
