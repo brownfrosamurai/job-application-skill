@@ -87,3 +87,9 @@ def test_page_length_rules_documented():
         assert needle in STYLES_MD, needle
     for needle in ("--years", "FITS_ON_TWO_PAGES", "PAGE_SUGGESTION", "LAST_PAGE_FILL"):
         assert needle in BUILD_MD, needle
+
+
+def test_ats_content_rules_documented():
+    for needle in ("--docx", "DATE_ORDER", "Skills section = searchable terms", "plain hyphen"):
+        assert needle in BUILD_MD, needle
+    assert "Calibri → carlito" in STYLES_MD and "`entry_hint`" in STYLES_MD

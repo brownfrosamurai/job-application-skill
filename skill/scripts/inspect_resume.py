@@ -6,7 +6,7 @@
 The script reports what it sees; Claude decides the style from these facts (references/styles.md)
 and the user confirms a short summary. Facts: readable/reason, text, page_size, pages, fonts
 (by share of characters, with serif/sans family), body_size, colors (non-black text), heading_lines,
-column_hint, date_hint. An unreadable file (scan, text boxes, corrupt) returns readable=false with a
+column_hint, date_hint, entry_hint. An unreadable file (scan, text boxes, corrupt) returns readable=false with a
 reason and exit 0. An unsupported file type exits 4.
 """
 from __future__ import annotations
@@ -37,6 +37,7 @@ class Facts:
     heading_lines: list = field(default_factory=list)
     column_hint: dict = field(default_factory=lambda: {"columns": 1, "split_x": None, "side_of_narrow": None})
     date_hint: str = "unknown"
+    entry_hint: str = "unknown"  # one-line | two-line (title on its own line under the company line)
 
 
 def family_of(font_name: str) -> str:
@@ -87,6 +88,24 @@ def date_hint_from_lines(lines: list) -> str:
         return "unknown"
     kind, n = votes.most_common(1)[0]
     return kind if n >= 2 else "unknown"
+
+
+def entry_hint_from_lines(lines: list) -> str:
+    """two-line when job lines end in dates and the next line is a short, dateless title."""
+    lines = [l.strip() for l in lines if l.strip()]
+    ending, two = 0, 0
+    for i, text in enumerate(lines[:-1]):
+        first_year = YEAR.search(text)
+        if not first_year or first_year.start() <= len(text) * 0.5:
+            continue
+        ending += 1
+        nxt = lines[i + 1]
+        if (not YEAR.search(nxt) and len(nxt.split()) <= 8 and not nxt[0] in "•-–*·▪●"
+                and not (nxt.isupper() and any(c.isalpha() for c in nxt))):
+            two += 1
+    if two >= 2 and two >= ending / 2:
+        return "two-line"
+    return "one-line" if ending >= 2 else "unknown"
 
 
 def is_heading(text: str, size: float, bold: bool, body: Optional[float], styled: bool = False) -> bool:
@@ -170,6 +189,7 @@ def inspect_pdf(path: str) -> Facts:
         facts.heading_lines = found
         facts.column_hint = pdf_columns(first)
         facts.date_hint = date_hint_from_lines(line_texts)
+        facts.entry_hint = entry_hint_from_lines(line_texts)
     return facts
 
 
@@ -327,6 +347,7 @@ def inspect_docx(path: str) -> Facts:
     facts.heading_lines = heads
     facts.column_hint = docx_columns(doc, sec)
     facts.date_hint = date_hint_from_lines(texts)
+    facts.entry_hint = entry_hint_from_lines(texts)
     return facts
 
 

@@ -41,7 +41,7 @@ def test_bold_markup_stripped():
 
 def test_entry_missing_fields_no_dangling_separators():
     t = build(with_entry(BASIC, {"org": "Freelance", "title": "", "location": "", "dates": "2021 – Present", "bullets": []}), Style()).text
-    assert "Freelance | 2021 – Present" in t and "|  |" not in t and not re.search(r"\|\s*$", t, re.M)
+    assert "Freelance | 2021 - Present" in t and "|  |" not in t and not re.search(r"\|\s*$", t, re.M)
 
 
 def test_non_ascii_round_trips():

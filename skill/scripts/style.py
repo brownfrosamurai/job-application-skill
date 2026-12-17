@@ -38,6 +38,7 @@ class Style:
     show_summary: bool = True
     skills_layout: str = "labeled-lines"
     date_position: str = "inline-right"
+    entry_layout: str = "one-line"
     bullet_char: str = "•"
     contact_layout: str = "one-line"
     declined: list = field(default_factory=list)
@@ -51,10 +52,11 @@ CHOICES = {
     "sidebar_side": ("left", "right"),
     "page_size": ("letter", "a4"),
     "max_pages": (1, 2),
-    "font": ("liberation-sans", "liberation-serif", "helvetica"),
+    "font": ("liberation-sans", "liberation-serif", "carlito", "helvetica"),
     "heading_style": ("caps-rule", "bold", "small-caps", "colored"),
     "skills_layout": ("labeled-lines", "comma-list", "none"),
     "date_position": ("inline-right", "own-line", "left-column"),
+    "entry_layout": ("one-line", "two-line"),
     "contact_layout": ("one-line", "two-line"),
 }
 RANGES = {"sidebar_width": (0.25, 0.40), "size_body": (9.0, 12.0)}

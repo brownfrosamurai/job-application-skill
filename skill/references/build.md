@@ -3,7 +3,7 @@
 1. Write the content JSON (schema below) to a file in your working folder.
 2. Save their style: write the text of `Resume Style.md` to a file next to it (the builder reads the
    yaml block straight from the note).
-3. Run `python3 <skill folder>/scripts/build_resume.py content.json style.md "<File name>.pdf" --years <N>`,
+3. Run `python3 <skill folder>/scripts/build_resume.py content.json style.md "<File name>.pdf" --years <N> --docx "<File name>.docx"`,
    where N is their years of experience from `Profile.md` (`years_experience` plus the time since
    `years_as_of`). Leave `--years` out only if `Profile.md` has no years.
 4. Offer the PDF as a download. If the filesystem connection can save PDFs into their vault, also
@@ -36,6 +36,24 @@ Cover letter:
 {"kind": "letter", "profile": {…}, "employer": "…", "date": "Month D, YYYY", "salutation": "Dear … ,",
  "paragraphs": ["…", "…"], "closing": "Sincerely,"}
 ```
+
+## PDF or Word
+Build both: the `--docx` copy has the same content (one column, no tables, contact details in the
+body, dates on a right tab stop, their font name). Tell them which to upload: the posting's asked
+format first; otherwise Word for online portals (Taleo and iCIMS read Word most reliably) and the
+PDF for email or portals that say PDF. Word sets its own page count: ask them to open it once and
+check it ends where the PDF does. A cover letter gets the PDF only unless they ask.
+
+## Content rules that application systems rely on
+- **Skills section = searchable terms** from the posting that they really have (tools, systems,
+  methods, licenses), with the acronym spelled out once ("Real-Time Management (RTM)"). Results and
+  rankings ("Top 3 advisor", "exceeds targets") go in bullets, not skills: parsers file the skills
+  section as a skill list.
+- **Newest first** within each section. The builder prints `DATE_ORDER: ...` when an entry is listed
+  after one that started earlier: reorder, unless they deliberately grouped (e.g. relevant
+  experience first); say which you did.
+- **Dates:** one format throughout, "Mon YYYY - Mon YYYY" or "YYYY - YYYY". The builder writes date
+  ranges with a plain hyphen (strict parsers mis-read en and em dashes).
 
 ## What the exit codes mean
 - **Exit 0:** done. Read `ATS_RISKS` and `PAGE_SUGGESTION` and make suggestions per

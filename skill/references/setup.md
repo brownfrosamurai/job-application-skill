@@ -10,7 +10,7 @@ then the style can't be read; go to step 4's preset choice.
 ## 2. Read it
 Run `python3 <skill folder>/scripts/inspect_resume.py <attached file>`. It prints JSON facts:
 `readable`, `reason`, `text`, `page_size`, `pages` (for Word files, the count Word saved, or null when it can't be trusted), `fonts`, `body_size`,
-`colors`, `heading_lines`, `column_hint`, `date_hint`. For two-column PDFs the text comes column by
+`colors`, `heading_lines`, `column_hint`, `date_hint`, `entry_hint`. For two-column PDFs the text comes column by
 column (header, then each column), so roles and bullets stay in order. If `readable` is false, tell them the reason in plain words ("this PDF is
 a scanned image, so I can't read its text") and ask for the Word version or another export. If they
 have none, ask them to paste the text and continue with presets.

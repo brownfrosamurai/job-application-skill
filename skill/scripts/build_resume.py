@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a resume or cover letter PDF from a content JSON file and the user's style.
 
-  build_resume.py CONTENT.json STYLE.(yaml|md) OUT.pdf [--allow-shrink] [--text] [--years N]
+  build_resume.py CONTENT.json STYLE.(yaml|md) OUT.pdf [--allow-shrink] [--text] [--years N] [--docx OUT.docx]
 
 The style is the user's `Resume Style.md` note (or plain YAML). The builder keeps the style's own
 font size: if the content doesn't fit `max_pages`, it exits 2 and reports the size that would fit
@@ -13,13 +13,16 @@ Output lines: `Pages: ...`, `ATS_RISKS: ...`, and on exit 2 `FITS_AT_SMALLER: ..
 two-column style, `SIDEBAR_OVERFLOW: ...`. A one-page style that overflows also gets
 `FITS_ON_TWO_PAGES: yes|no`; a resume over one page gets `LAST_PAGE_FILL: 0.00-1.00` (how full the
 last page is). With --years (their years of experience) it adds `PAGE_SUGGESTION: one-page|two-pages|none`.
---text also prints the extracted text (reading order).
+Jobs listed out of date order print `DATE_ORDER: ...`. --docx also writes a Word version of the
+same content (single column, no tables, contact in the body, dates on a right tab stop); Word sets
+its page count, so check it in Word. --text also prints the extracted text (reading order).
 """
 from __future__ import annotations
 
 import io
 import json
 import os
+import re
 import sys
 from dataclasses import dataclass, replace
 from typing import Optional
@@ -45,7 +48,12 @@ FONT_DIR = os.path.join(HERE, "..", "assets", "fonts")
 FONT_FILES = {
     "liberation-sans": ("LiberationSans", "LiberationSans-Regular.ttf", "LiberationSans-Bold.ttf"),
     "liberation-serif": ("LiberationSerif", "LiberationSerif-Regular.ttf", "LiberationSerif-Bold.ttf"),
+    "carlito": ("Carlito", "Carlito-Regular.ttf", "Carlito-Bold.ttf"),  # same letter widths as Calibri
 }
+# The font a Word file names for each style font (Word files don't embed fonts; these are on every
+# computer that has Word).
+WORD_FONTS = {"liberation-sans": "Arial", "liberation-serif": "Times New Roman", "carlito": "Calibri",
+              "helvetica": "Arial"}
 SECTION_TYPES = ("paragraph", "labeled", "entries", "lines", "list")
 MIN_SIZE = 9.0
 
@@ -158,6 +166,48 @@ def join(parts, sep=" | ") -> str:
     return sep.join(p for p in parts if p)
 
 
+def ascii_dates(s) -> str:
+    """Date ranges with a plain spaced hyphen: strict parsers (Taleo) mis-read en and em dashes."""
+    return re.sub(r"\s*[\u2012-\u2015\u2212]\s*", " - ", str(s or "")).strip()
+
+
+MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+
+
+def _month(word, year) -> int:
+    return int(year) * 12 + MONTHS.get((word or "").lower()[:3], 1)
+
+
+def _recency(dates: str):
+    """(end, start) in months; "Present" ends at infinity. None when there's no year."""
+    found = re.findall(r"(?:([A-Za-z]{3})[a-z]*\.?\s+)?((?:19|20)\d\d)", dates or "")
+    if not found:
+        return None
+    start = _month(*found[0])
+    end = float("inf") if re.search(r"present|current|now", dates, re.I) else _month(*found[-1])
+    return (end, start)
+
+
+def date_order_problems(content: dict) -> list:
+    """Entries listed after one that is less recent (newest first: latest end date, then start)."""
+    out = []
+    for s in content.get("sections", []):
+        if s.get("type") != "entries":
+            continue
+        prev = None
+        for e in s["entries"]:
+            key = _recency(e.get("dates"))
+            if key is None:
+                continue
+            name = e.get("org") or e.get("title")
+            if prev and key > prev[0]:
+                out.append(f"{name} ({ascii_dates(e.get('dates'))}) is listed after "
+                           f"{prev[1]} ({prev[2]}) in {s.get('title') or s['id']}")
+            else:
+                prev = (key, name, ascii_dates(e.get("dates")))
+    return out
+
+
 # ---------- styles ----------
 
 def make_styles(pt: float, style: Style, regular: str, bold: str) -> dict:
@@ -184,6 +234,7 @@ def make_styles(pt: float, style: Style, regular: str, bold: str) -> dict:
         "side": S("side", wordWrap="CJK"),
         "sidebul": S("sidebul", leftIndent=10, bulletIndent=1, wordWrap="CJK"),
         "date": S("date", fontName=bold),
+        "dateright": S("dateright", fontName=bold, alignment=TA_RIGHT),
         "para": S("para", spaceAfter=pt * 0.7, leading=pt * 1.35),
     }
 
@@ -221,8 +272,21 @@ def header(content: dict, st: dict, style: Style, with_headline: bool = True) ->
 
 def entry_flowables(e: dict, st: dict, style: Style, width: float, bchar: str) -> list:
     role = join([f"<b>{t(e.get('org'))}</b>" if e.get("org") else "", t(e.get("title")), t(e.get("location"))])
-    dates = t(e.get("dates"))
+    dates = t(ascii_dates(e.get("dates")))
     bullets = [Paragraph(t(b), st["bul"], bulletText=bchar) for b in e.get("bullets", []) if b]
+    if style.entry_layout == "two-line" and style.date_position != "left-column":
+        # Line 1: organisation | location, dates flush right on the same baseline (extracts as one
+        # line). Line 2: the title. Matches the common "company line, title line" resume layout.
+        place = join([f"<b>{t(e.get('org'))}</b>" if e.get("org") else "", t(e.get("location"))])
+        tbl = Table([[Paragraph(place, st["body"]), Paragraph(dates, st["dateright"])]],
+                    colWidths=[width * 0.72, width * 0.28])
+        tbl.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                 ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
+                                 ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+        out = [tbl]
+        if e.get("title"):
+            out.append(Paragraph(t(e["title"]), st["body"]))
+        return out + bullets
     if style.date_position == "left-column":
         inner = [Paragraph(role, st["body"])] + bullets
         tbl = Table([[Paragraph(dates, st["date"]), inner]], colWidths=[width * 0.18, width * 0.82])
@@ -455,6 +519,156 @@ def render_ignoring_overflow(content, style, size, margin) -> bytes:
     return render(content, style, size, margin)
 
 
+# ---------- Word output ----------
+
+def write_docx(content: dict, style: Style, out: str, size: float, margin_in: float) -> None:
+    """A Word version of the same content: one column, no tables or text boxes, contact details in
+    the body (not the page header), dates on a right tab stop, the style's font, size and colours."""
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Inches, Pt, RGBColor
+
+    letter = content["kind"] == "letter"
+    size = 11 if letter else size
+    margin = 1.0 if letter else margin_in
+    doc = Document()
+    sec = doc.sections[0]
+    sec.page_width, sec.page_height = (Inches(8.5), Inches(11)) if style.page_size == "letter" else (Inches(8.27), Inches(11.69))
+    sec.left_margin = sec.right_margin = sec.top_margin = sec.bottom_margin = Inches(margin)
+    text_w = sec.page_width - sec.left_margin - sec.right_margin
+    font = WORD_FONTS[style.font]
+    normal = doc.styles["Normal"]
+    normal.font.name, normal.font.size = font, Pt(size)
+    normal.element.rPr.rFonts.set(qn("w:eastAsia"), font)
+    normal.paragraph_format.space_after = Pt(0)
+    normal.paragraph_format.line_spacing = 1.0
+    accent = RGBColor.from_string(style.accent_color.lstrip("#").upper())
+
+    def para(text="", bold=False, pt=None, align=None, color=None, after=0, style_name=None):
+        p = doc.add_paragraph(style=style_name) if style_name else doc.add_paragraph()
+        p.paragraph_format.space_after = Pt(after)
+        if align:
+            p.alignment = align
+        if text:
+            r = p.add_run(text)
+            r.bold, r.font.size = bold, Pt(pt or size)
+            if color is not None:
+                r.font.color.rgb = color
+        return p
+
+    def run(p, text, bold=False):
+        r = p.add_run(text)
+        r.bold, r.font.size = bold, Pt(size)
+        return r
+
+    def clean(s):
+        return str(s or "").replace("**", "")
+
+    prof = content["profile"]
+    para(prof["name"], bold=True, pt=size + 7, align=WD_ALIGN_PARAGRAPH.CENTER, after=2)
+    if not letter and prof.get("headline"):
+        para(clean(prof["headline"]), align=WD_ALIGN_PARAGRAPH.CENTER)
+    contact = [c for c in prof.get("contact", []) if c]
+    portfolio = prof.get("portfolio")
+    if style.contact_layout == "two-line":
+        line2 = portfolio or (contact.pop() if len(contact) > 1 else None)
+        lines = [join(contact), line2]
+    else:
+        lines = [join(contact + ([portfolio] if portfolio else []))]
+    for line in [l for l in lines if l]:
+        para(line, pt=size - 0.5, align=WD_ALIGN_PARAGRAPH.CENTER)
+
+    if letter:
+        para(after=size)
+        for p in [content.get("date", ""), content.get("salutation") or f"Dear {content['employer']} Hiring Team,"] + content["paragraphs"]:
+            if p:
+                para(clean(p), after=size * 0.7)
+        para(clean(content.get("closing") or "Sincerely,"))
+        para(prof["name"])
+        doc.save(out)
+        return
+
+    def heading_par(title):
+        upper = style.heading_style in ("caps-rule", "small-caps", "colored")
+        p = para(title.upper() if upper else title, bold=True, pt=size + 0.5,
+                 color=accent if style.heading_style == "colored" else None)
+        p.paragraph_format.space_before = Pt(size * 0.6)
+        p.paragraph_format.space_after = Pt(1)
+        p.paragraph_format.keep_with_next = True
+        if style.heading_style == "caps-rule":  # a paragraph border, not a drawn line or table
+            pbdr = OxmlElement("w:pBdr")
+            bottom = OxmlElement("w:bottom")
+            for k, v in (("w:val", "single"), ("w:sz", "4"), ("w:space", "1"), ("w:color", "000000")):
+                bottom.set(qn(k), v)
+            pbdr.append(bottom)
+            p._p.get_or_add_pPr().append(pbdr)
+
+    def bullet(text):
+        p = doc.add_paragraph(clean(text), style="List Bullet")
+        p.paragraph_format.space_after = Pt(0)
+        for r in p.runs:
+            r.font.size = Pt(size)
+
+    for s in ordered_sections(content, style):
+        is_skills = s["type"] == "labeled" and s["id"] == "skills"
+        if is_skills and style.skills_layout == "none":
+            continue
+        heading_par(s.get("title") or s["id"].title())
+        if s["type"] == "paragraph":
+            para(clean(s["text"]))
+        elif s["type"] == "labeled":
+            if is_skills and style.skills_layout == "comma-list":
+                para(", ".join(v for _, v in s["items"]))
+            else:
+                for k, v in s["items"]:
+                    p = para()
+                    run(p, f"{k}: ", bold=True)
+                    run(p, clean(v))
+        elif s["type"] == "entries":
+            for e in s["entries"]:
+                dates = ascii_dates(e.get("dates"))
+                p = para()
+                p.paragraph_format.keep_with_next = True
+                if style.entry_layout == "two-line":
+                    p.paragraph_format.tab_stops.add_tab_stop(text_w, WD_TAB_ALIGNMENT.RIGHT)
+                    if e.get("org"):
+                        run(p, e["org"], bold=True)
+                    if e.get("location"):
+                        run(p, (" | " if e.get("org") else "") + e["location"])
+                    if dates:
+                        run(p, "\t")
+                        run(p, dates, bold=True)
+                    if e.get("title"):
+                        para(e["title"]).paragraph_format.keep_with_next = True
+                else:
+                    if e.get("org"):
+                        run(p, e["org"], bold=True)
+                    rest = join([e.get("title"), e.get("location")])
+                    if rest:
+                        run(p, (" | " if e.get("org") else "") + rest)
+                    if dates and style.date_position == "own-line":
+                        para(dates, bold=True)
+                    elif dates:
+                        run(p, " | ")
+                        run(p, dates, bold=True)
+                for b in e.get("bullets", []):
+                    if b:
+                        bullet(b)
+        elif s["type"] == "lines":
+            for x in s["lines"]:
+                if x:
+                    para(clean(x))
+        elif s["type"] == "list":
+            for x in s["items"]:
+                if x:
+                    bullet(x)
+    doc.core_properties.author = prof["name"]
+    doc.core_properties.title = f"{prof['name']} - {content.get('employer', '')}"
+    doc.save(out)
+
+
 # ---------- checks ----------
 
 def ats_font_problems(pdf: bytes) -> list:
@@ -478,6 +692,16 @@ def ats_font_problems(pdf: bytes) -> list:
 def main(argv: list) -> int:
     flags = {a for a in argv if a.startswith("--")}
     args = [a for a in argv if not a.startswith("--")]
+    docx_out = None
+    if "--docx" in argv:
+        i = argv.index("--docx")
+        if i + 1 >= len(argv) or not argv[i + 1].lower().endswith(".docx"):
+            print("INPUT ERROR: --docx needs an output path ending in .docx", file=sys.stderr)
+            return 4
+        docx_out = argv[i + 1]
+        argv = argv[:i] + ["--docx"] + argv[i + 2:]
+        flags = {a for a in argv if a.startswith("--")}
+        args = [a for a in argv if not a.startswith("--")]
     years = None
     if "--years" in argv:
         i = argv.index("--years")
@@ -487,7 +711,7 @@ def main(argv: list) -> int:
             print("INPUT ERROR: --years needs a number, e.g. --years 7.5", file=sys.stderr)
             return 4
         args = [a for j, a in enumerate(argv) if not a.startswith("--") and j != i + 1]
-    if len(args) != 3 or flags - {"--allow-shrink", "--text", "--years"}:
+    if len(args) != 3 or flags - {"--allow-shrink", "--text", "--years", "--docx"}:
         print(__doc__, file=sys.stderr)
         return 4
     content_path, style_path, out = args
@@ -524,6 +748,11 @@ def main(argv: list) -> int:
         if bad:
             print(f"ATS FONT PROBLEM: {', '.join(bad)} not embedded with a ToUnicode map. Do not send this PDF.")
             code = 3
+    for problem in date_order_problems(content):
+        print(f"DATE_ORDER: {problem}")
+    if docx_out:
+        write_docx(content, style, docx_out, result.size, result.margin_in)
+        print(f"DOCX: {docx_out} (same content; Word sets the page count, so open it to check)")
     if result.last_page_fill is not None:
         print(f"LAST_PAGE_FILL: {result.last_page_fill:.2f}")
     if years is not None and content["kind"] == "resume":

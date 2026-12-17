@@ -13,7 +13,7 @@ they say yes. Show changes as a short plain-words summary, never as YAML.
 | `sidebar_sections` | list of section ids | what goes in the sidebar, e.g. skills, education, certifications |
 | `page_size` | letter, a4 | US/Canada letter or A4 |
 | `max_pages` | 1, 2 | page limit |
-| `font` | liberation-sans, liberation-serif, helvetica | sans-serif (Arial-like), serif (Times-like), or the plain fallback |
+| `font` | liberation-sans, liberation-serif, carlito, helvetica | sans-serif (Arial-like), serif (Times-like), Calibri-like, or the plain fallback |
 | `size_body` | 9.0–12.0 | body text size in points |
 | `heading_style` | caps-rule, bold, small-caps, colored | CAPS with a line under / bold / small caps / coloured bold |
 | `accent_color` | #RRGGBB | heading and divider colour |
@@ -21,6 +21,7 @@ they say yes. Show changes as a short plain-words summary, never as YAML.
 | `show_summary` | true, false | include the summary at the top |
 | `skills_layout` | labeled-lines, comma-list, none | "Label: items" lines / one list / no skills section |
 | `date_position` | inline-right, own-line, left-column | dates at the end of the job line / on their own line / in a left column |
+| `entry_layout` | one-line, two-line | "Company \| Title \| Place \| Dates" on one line / company and place with dates flush right, then the title on the next line |
 | `bullet_char` | one character | the bullet symbol |
 | `contact_layout` | one-line, two-line | contact details on one line, or portfolio on a second line |
 | `declined` | list of suggestion ids | suggestions they said no to; never make them again |
@@ -47,12 +48,15 @@ Start from classic, then set each field from `inspect_resume.py` facts:
 - `columns`: `column_hint.columns`. If 2, `sidebar_side` = `column_hint.side_of_narrow` (default left);
   `sidebar_sections` = the sections whose `heading_lines` have `side` equal to the narrow side (each
   heading line has `side`: full, left or right, and `x0`). Width 0.30 unless obviously wider.
-- `font`: the top font's `family` (serif → liberation-serif, sans → liberation-sans).
+- `font`: the top font's `name`: Calibri → carlito (same letter widths, so their length and line
+  breaks carry over); otherwise its `family` (serif → liberation-serif, sans → liberation-sans).
 - `size_body`: `body_size`, clamped to 9.0–12.0.
 - `heading_style` and `accent_color`: from `heading_lines`. A non-black colour on headings → `colored`
   with that colour. All caps with no colour → caps-rule (or small-caps if smaller than body text).
   Bold and not caps → bold.
 - `date_position`: `date_hint` (unknown → inline-right, and say so in the summary).
+- `entry_layout`: `entry_hint` (two-line when their title sits on its own line under the company
+  line; unknown → one-line).
 - `section_order` and titles: the order of their headings.
 - `page_size`: `page_size` (other → from their country). `max_pages`: their page count (`pages`), at
   most 2 (follow their resume first; "Page length" below says when to suggest a change).

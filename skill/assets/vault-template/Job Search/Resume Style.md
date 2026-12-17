@@ -29,6 +29,7 @@ section_order:
 show_summary: true
 skills_layout: labeled-lines
 date_position: inline-right
+entry_layout: one-line
 bullet_char: •
 contact_layout: one-line
 declined: []
