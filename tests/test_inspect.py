@@ -152,3 +152,46 @@ def test_docx_pages_from_word_metadata(tmp_path):
                 data = re.sub(rb"<Words>\d+</Words>", f"<Words>{words}</Words>".encode(), data)
             zout.writestr(item, data)
     assert inspect_resume(str(dst)).pages == 2
+
+
+# --- security fixes (v0.2.3) ---
+def test_docx_zip_bomb_refused(tmp_path):
+    import time, zipfile
+    src, bomb = fixture_docx(), tmp_path / "bomb.docx"
+    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            zout.writestr(item, zin.read(item.filename))
+        zout.writestr("word/media/padding.bin", b"\0" * (60 * 1024 * 1024))
+    t0 = time.time()
+    f = inspect_resume(str(bomb))
+    assert f.readable is False and "too large" in f.reason and time.time() - t0 < 5
+
+
+def test_pdf_parse_error_is_unreadable(tmp_path, monkeypatch):
+    import inspect_resume as ir
+    good = fixture_pdf(Style(), name="ok-for-crash.pdf")
+    def boom(*a, **k):
+        raise RuntimeError("parser crashed")
+    monkeypatch.setattr(ir, "pdf_columns", boom)
+    f = ir.inspect_resume(good)
+    assert f.readable is False and f.reason
+
+
+def test_pdf_page_cap(tmp_path):
+    from build_resume import build
+    from build_helpers import BASIC, with_extra_bullets
+    import inspect_resume as ir
+    pdf = tmp_path / "long.pdf"
+    pdf.write_bytes(build(with_extra_bullets(BASIC, 400), Style(max_pages=2), allow_shrink=True).pdf)
+    f = ir.inspect_resume(str(pdf))
+    assert f.pages > ir.MAX_PDF_PAGES and f.readable
+    assert f.text.count("environmental task") < 400
+
+
+def test_versions_flag():
+    import subprocess, sys, json
+    from conftest import SKILL
+    p = subprocess.run([sys.executable, str(SKILL / "scripts" / "inspect_resume.py"), "--versions"],
+                       capture_output=True, text=True)
+    v = json.loads(p.stdout)
+    assert p.returncode == 0 and {"python", "reportlab", "pypdf", "pdfplumber", "docx", "yaml"} <= set(v)

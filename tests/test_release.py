@@ -88,3 +88,10 @@ def test_version_lines_must_match(tmp_path):
 def test_dry_run_refreshes_download_copy(released):
     download = released.parent.parent / "download" / "job-application-assistant.zip"
     assert download.is_file() and download.read_bytes() == released.read_bytes()
+
+
+def test_dry_run_lists_assets_and_checksum(tmp_path):
+    p = dry_run(make_repo(tmp_path))
+    assert p.returncode == 0, p.stdout
+    assert "Assets: " in p.stdout and "job-application-assistant.zip" in p.stdout
+    assert re.search(r"SHA-256: [0-9a-f]{64}", p.stdout)

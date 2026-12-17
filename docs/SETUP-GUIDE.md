@@ -9,13 +9,13 @@ You need: a Mac and the **Claude desktop app** (signed in). **Obsidian** (free) 
      open it in Obsidian later (**Open folder as vault**).
 2. **Turn on code execution in Claude.** Claude desktop app → **Settings → Capabilities** → turn on
    **Code execution and file creation**.
-3. **Add the skill.** Download [job-application-assistant.zip](https://github.com/brownfrosamurai/job-application-skill/raw/main/download/job-application-assistant.zip)
+3. **Add the skill.** Download [job-application-assistant.zip](https://github.com/brownfrosamurai/job-application-skill/releases/latest/download/job-application-assistant.zip)
    (don't unzip it). Claude → **Settings → Capabilities → Skills** → **Upload
    skill** → choose the zip. Make sure it's switched on.
-4. **Let Claude see your notes.** Claude → **Settings → Extensions** → install the **Filesystem**
-   extension → add your Obsidian vault folder (the whole vault, e.g. `Documents/Notes`), or your
-   `Documents/Job Search` folder, as an
-   allowed folder.
+4. **Let Claude see your notes.** Create a folder called `Job Search` inside your vault (or in
+   Documents if you skipped Obsidian). Then Claude → **Settings → Extensions** → install the
+   **Filesystem** extension → add only the `Job Search` folder as an allowed folder. Claude then sees
+   your job notes and nothing else.
 5. **Start.** In a new Claude chat, attach your current resume (Word or PDF) and type **set me up**.
    Claude creates your `Job Search` notes (in your vault if you use Obsidian), fills it in from your resume, asks a few
    questions and shows you how your resume will look.

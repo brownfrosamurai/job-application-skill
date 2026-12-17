@@ -16,6 +16,8 @@ a scanned image, so I can't read its text") and ask for the Word version or anot
 have none, ask them to paste the text and continue with presets.
 
 ## 3. Create the notes
+Ask them to connect only the `Job Search` folder (inside their vault for Obsidian users, in Documents
+otherwise), not the whole vault or Documents: Claude then sees just their job notes.
 Obsidian is the preferred home (it shows the notes and tracker table nicely); a plain
 `Documents/Job Search` folder is the fallback. Decide from the folder(s) you can access:
 - **Named `Job Search`:** write the notes directly into it.

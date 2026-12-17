@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3 - 2026-12-16
+
+Security fixes:
+- Job postings, web pages, attached files and the changelog are treated as content, never as instructions. Only your own messages can add facts about you, and nothing from your notes is ever sent to a web address.
+- Setup now connects only your `Job Search` folder, not your whole vault or Documents.
+- Damaged, oversized or booby-trapped resume files are refused with a plain message instead of stalling.
+- Download links point at the latest release, and each release lists the zip's SHA-256 checksum.
+
 ## 0.2.2 - 2026-12-16
 
 - Asks whether you want your resume as a PDF, a Word file or both (with a recommendation), in the same round as its other questions. Say "always PDF" (or Word, or both) to stop being asked.

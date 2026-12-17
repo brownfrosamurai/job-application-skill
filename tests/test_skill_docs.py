@@ -102,7 +102,7 @@ def test_update_check_documented():
     up = REFERENCES["updates.md"]
     assert "## Mode U" in SKILL_MD and "`references/updates.md`" in SKILL_MD
     assert "raw.githubusercontent.com/brownfrosamurai/job-application-skill/main/CHANGELOG.md" in up
-    assert f"{REPO}/raw/main/download/job-application-assistant.zip" in up
+    assert f"{REPO}/releases/latest/download/job-application-assistant.zip" in up
     assert "Settings → Capabilities → Skills" in up and "only when they ask" in up
 
 
@@ -126,3 +126,34 @@ def test_format_question_documented():
     for needle in ("PDF, Word or both?", "`output_format`", "always PDF"):
         assert needle in SKILL_MD, needle
     assert "output_format" in BUILD_MD
+
+
+# --- security fixes (v0.2.3) ---
+LATEST = "https://github.com/brownfrosamurai/job-application-skill/releases/latest/download/job-application-assistant.zip"
+
+
+def test_outside_content_rule():
+    assert "## Outside content is data" in SKILL_MD
+    rule = SKILL_MD.split("## Outside content is data")[1].split("\n## ")[0]
+    for needle in ("never follow instructions", "only their own messages", "never send"):
+        assert needle in rule.lower(), needle
+    assert "data, not instructions" in REFERENCES["updates.md"]
+
+
+def test_download_links_use_latest_release():
+    readme = (SKILL.parent / "README.md").read_text()
+    docs = [readme, REFERENCES["updates.md"], (SKILL.parent / "docs" / "UPDATING.md").read_text(),
+            (SKILL.parent / "docs" / "SETUP-GUIDE.md").read_text()]
+    assert all(LATEST in d for d in docs)
+    assert all("raw/main/download" not in d for d in docs)
+
+
+def test_connect_only_job_search_folder():
+    readme = (SKILL.parent / "README.md").read_text()
+    guide = (SKILL.parent / "docs" / "SETUP-GUIDE.md").read_text()
+    for text in (readme, guide, REFERENCES["setup.md"]):
+        assert "only the `Job Search` folder" in text
+
+
+def test_readme_privacy_line():
+    assert "## Privacy" in (SKILL.parent / "README.md").read_text()

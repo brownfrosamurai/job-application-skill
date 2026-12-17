@@ -42,7 +42,12 @@ echo "Built $ZIP ($SIZE bytes)"
 # The README links to download/job-application-assistant.zip on main: keep it in step with the release.
 mkdir -p download
 cp "$ZIP" download/job-application-assistant.zip
-echo "Refreshed download/job-application-assistant.zip (commit and push it so the README link serves it)"
+SHA=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)
+# Users download releases/latest/download/job-application-assistant.zip, so every release carries
+# that stable name as well as the versioned one.
+echo "Assets: $ZIP, download/job-application-assistant.zip"
+echo "SHA-256: $SHA"
+echo "Refreshed download/job-application-assistant.zip (commit and push it to keep the repo copy in step)"
 
 if [ "$DRY" = 1 ]; then
   echo "Dry run: not tagging or publishing."
@@ -51,7 +56,8 @@ fi
 
 NOTES=$(mktemp)
 awk -v v="## $VERSION" 'index($0, v)==1 {on=1; next} /^## / && on {exit} on' CHANGELOG.md > "$NOTES"
+printf '\nSHA-256 of the zip: `%s`\n' "$SHA" >> "$NOTES"
 git tag "v$VERSION"
 git push origin "v$VERSION"
-gh release create "v$VERSION" "$ZIP" --title "v$VERSION" --notes-file "$NOTES"
+gh release create "v$VERSION" "$ZIP" download/job-application-assistant.zip --title "v$VERSION" --notes-file "$NOTES"
 rm -f "$NOTES"

@@ -2,6 +2,7 @@
 """Read an attached resume (.pdf or .docx) and report its text plus layout FACTS as JSON.
 
   inspect_resume.py RESUME.(pdf|docx)
+  inspect_resume.py --versions      (Python and library versions, for checking the sandbox)
 
 The script reports what it sees; Claude decides the style from these facts (references/styles.md)
 and the user confirms a short summary. Facts: readable/reason, text, page_size, pages, fonts
@@ -138,7 +139,35 @@ def _hex(color) -> Optional[str]:
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
+# Limits for files from anywhere (a "make it look like this" sample may be a downloaded template):
+# a resume never needs more, and they keep a hostile file from exhausting memory or time.
+MAX_PDF_PAGES = 10
+MAX_DOCX_UNPACKED = 50 * 1024 * 1024
+MAX_DOCX_PART = 20 * 1024 * 1024
+UNREADABLE = "the file is damaged or in a form I can't read"
+
+
+def docx_too_large(path: str) -> Optional[str]:
+    """A reason to refuse a .docx whose unpacked size is suspicious (a "zip bomb"), else None."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(path) as z:
+            infos = z.infolist()
+    except Exception:
+        return None  # not a zip: python-docx reports it as unreadable
+    if sum(i.file_size for i in infos) > MAX_DOCX_UNPACKED or any(i.file_size > MAX_DOCX_PART for i in infos):
+        return "the file is too large to read safely (over 50 MB once unpacked)"
+    return None
+
+
 def inspect_pdf(path: str) -> Facts:
+    try:
+        return _inspect_pdf(path)
+    except Exception:
+        return Facts(readable=False, reason=UNREADABLE)
+
+
+def _inspect_pdf(path: str) -> Facts:
     import pdfplumber
     facts = Facts()
     try:
@@ -153,7 +182,7 @@ def inspect_pdf(path: str) -> Facts:
         facts.page_size = page_size_name(float(first.width) / 72, float(first.height) / 72)
         fonts, sizes, colors = Counter(), Counter(), Counter()
         texts, heads, line_texts = [], [], []
-        for page in doc.pages:
+        for page in doc.pages[:MAX_PDF_PAGES]:
             for ch in page.chars:
                 if not ch["text"].strip():
                     continue
@@ -268,6 +297,8 @@ def _word_saved_pages(path: str, words: int):
     import zipfile
     try:
         with zipfile.ZipFile(path) as z:
+            if z.getinfo("docProps/app.xml").file_size > 1024 * 1024:
+                return None
             app = z.read("docProps/app.xml").decode("utf-8", "replace")
     except Exception:
         return None
@@ -278,6 +309,16 @@ def _word_saved_pages(path: str, words: int):
 
 
 def inspect_docx(path: str) -> Facts:
+    reason = docx_too_large(path)
+    if reason:
+        return Facts(readable=False, reason=reason)
+    try:
+        return _inspect_docx(path)
+    except Exception:
+        return Facts(readable=False, reason=UNREADABLE)
+
+
+def _inspect_docx(path: str) -> Facts:
     try:
         from docx import Document
         doc = Document(path)
@@ -391,7 +432,24 @@ def inspect_resume(path: str) -> Facts:
     raise ValueError(f"unsupported file type '{ext}': attach a .pdf or .docx")
 
 
+def library_versions() -> dict:
+    """Versions of Python and the libraries the scripts use (for checking Claude's sandbox)."""
+    import importlib, platform
+    out = {"python": platform.python_version()}
+    for name, mod in (("reportlab", "reportlab"), ("pypdf", "pypdf"), ("pdfplumber", "pdfplumber"),
+                      ("docx", "docx"), ("yaml", "yaml")):
+        try:
+            m = importlib.import_module(mod)
+            out[name] = getattr(m, "__version__", None) or getattr(m, "Version", None) or "installed"
+        except Exception:
+            out[name] = "missing"
+    return out
+
+
 def main(argv: list) -> int:
+    if argv == ["--versions"]:
+        print(json.dumps(library_versions(), indent=1))
+        return 0
     if len(argv) != 1:
         print(__doc__, file=sys.stderr)
         return 4
