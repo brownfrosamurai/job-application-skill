@@ -279,7 +279,7 @@ def entry_flowables(e: dict, st: dict, style: Style, width: float, bchar: str) -
         # line). Line 2: the title. Matches the common "company line, title line" resume layout.
         place = join([f"<b>{t(e.get('org'))}</b>" if e.get("org") else "", t(e.get("location"))])
         tbl = Table([[Paragraph(place, st["body"]), Paragraph(dates, st["dateright"])]],
-                    colWidths=[width * 0.72, width * 0.28])
+                    colWidths=["72%", "28%"], hAlign="LEFT")  # % of the frame's own width
         tbl.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                                  ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
                                  ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))

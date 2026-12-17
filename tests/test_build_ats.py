@@ -111,3 +111,15 @@ def test_date_order_accepts_most_recent_end_first():
     assert date_order_problems(c) == []
     c = _with_dates(BASIC, ["Jan 2021 - Jun 2021", "Nov 2020 - Present"])
     assert len(date_order_problems(c)) == 1
+
+
+def test_two_line_org_aligns_with_body_text():
+    import io, pdfplumber
+    r = build(BASIC, Style(entry_layout="two-line"))
+    exp = next(s for s in BASIC["sections"] if s["id"] == "experience")["entries"][0]
+    with pdfplumber.open(io.BytesIO(r.pdf)) as d:
+        words = d.pages[0].extract_words()
+    org_x = next(w["x0"] for w in words if w["text"] == exp["org"].split()[0])
+    title_x = next(w["x0"] for w in words if w["text"] == exp["title"].split()[0] and w["x0"] < 100)
+    summary_x = next(w["x0"] for w in words if w["text"] == "SUMMARY")
+    assert abs(org_x - summary_x) < 1.5 and abs(title_x - summary_x) < 1.5
