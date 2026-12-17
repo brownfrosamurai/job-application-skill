@@ -6,7 +6,7 @@
 3. Run `python3 <skill folder>/scripts/build_resume.py content.json style.md "<File name>.pdf" --years <N> --docx "<File name>.docx"`,
    where N is their years of experience from `Profile.md` (`years_experience` plus the time since
    `years_as_of`). Leave `--years` out only if `Profile.md` has no years.
-4. Offer the PDF as a download. If the filesystem connection can save PDFs into their vault, also
+4. Offer the PDF as a download. If the filesystem connection can save PDFs into their notes folder, also
    save it to `Job Search/Job Postings/` and say so.
 
 The builder uses fonts bundled with the skill and checks every font is readable by application

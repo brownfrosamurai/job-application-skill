@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-16
+
+- "Check for updates": tells you if a newer version is out, what changed, and how to install it.
+- Obsidian is optional: without it, your notes live in a `Job Search` folder in Documents.
+
 ## 0.1.0 - 2026-12-16
 
 - First version: setup, quick check, full prep, style changes.

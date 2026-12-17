@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import zipfile
@@ -9,10 +10,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+VERSION = re.search(r'version: "([\d.]+)"', (ROOT / "skill" / "SKILL.md").read_text()).group(1)
 IGNORE = shutil.ignore_patterns(".venv", ".git", "dist", "out", ".superpowers", "__pycache__", ".pytest_cache")
 
 
-def make_repo(tmp_path: Path, changelog_top: str = "## 0.1.0 - 2026-12-20", dirty: bool = False) -> Path:
+def make_repo(tmp_path: Path, changelog_top: str = f"## {VERSION} - 2026-12-20", dirty: bool = False) -> Path:
     repo = tmp_path / "repo"
     shutil.copytree(ROOT, repo, ignore=IGNORE)
     cl = repo / "CHANGELOG.md"
@@ -39,7 +41,7 @@ def released(tmp_path):
     repo = make_repo(tmp_path)
     p = dry_run(repo)
     assert p.returncode == 0, p.stdout + p.stderr
-    return repo / "dist" / "job-application-assistant-0.1.0.zip"
+    return repo / "dist" / f"job-application-assistant-{VERSION}.zip"
 
 
 def zip_names(path: Path) -> list:
@@ -65,7 +67,7 @@ def test_changelog_mismatch_fails(tmp_path):
 
 
 def test_changelog_undated_fails(tmp_path):
-    assert dry_run(make_repo(tmp_path, changelog_top="## 0.1.0 - unreleased")).returncode == 1
+    assert dry_run(make_repo(tmp_path, changelog_top=f"## {VERSION} - unreleased")).returncode == 1
 
 
 def test_dirty_tree_fails(tmp_path):
@@ -76,7 +78,7 @@ def test_dirty_tree_fails(tmp_path):
 def test_version_lines_must_match(tmp_path):
     repo = make_repo(tmp_path)
     skill = repo / "skill" / "SKILL.md"
-    skill.write_text(skill.read_text().replace("Skill version 0.1.0", "Skill version 0.0.9", 1))
+    skill.write_text(skill.read_text().replace(f"Skill version {VERSION}", "Skill version 0.0.9", 1))
     subprocess.run(["git", "commit", "-qam", "drift"], cwd=repo, capture_output=True,
                    env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
                         "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"})

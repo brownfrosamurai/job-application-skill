@@ -1,13 +1,13 @@
 ---
 name: job-application-assistant
-description: Job application assistant for any field, working from the user's Obsidian "Job Search" notes. Use when they paste, link or attach a job posting, say "set me up", "apply", "tailor my resume", "prep", "write a cover letter", "add this to my tracker", or want to change their resume style ("use the modern style", "make it look like this"). Default for a bare job posting is a quick check (fit score, red flags, apply or not).
+description: Job application assistant for any field, working from the user's "Job Search" notes folder. Use when they paste, link or attach a job posting, say "set me up", "apply", "tailor my resume", "prep", "write a cover letter", "add this to my tracker", "check for updates", or want to change their resume style ("use the modern style", "make it look like this"). Default for a bare job posting is a quick check (fit score, red flags, apply or not).
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Job Application Assistant
 
-Version 0.1.0. End every report with the line `Skill version 0.1.0`.
+Version 0.2.0. End every report with the line `Skill version 0.2.0`.
 
 ## Rule zero: never fabricate
 Every claim on a resume or letter must trace to `Master Resume.md`, `Fact Bank.md`, or something the
@@ -20,13 +20,14 @@ They are not technical. Plain words, short messages, no file paths or JSON unles
 you did in their terms ("I added this job to your tracker"). One question round at a time.
 
 ## Finding their notes
-Their notes live in a folder called `Job Search` inside their Obsidian vault, reached through the
-desktop app's filesystem connection.
+Their notes live in a folder called `Job Search`: inside their Obsidian vault (preferred), or in
+their Documents folder if they don't use Obsidian. You reach it through the desktop app's filesystem
+connection.
 1. Look for `Profile.md` at the root of each folder you can access, then inside `Job Search/` one
    level down. Found once → that folder is the vault. Found in several → ask which one.
 2. Not found → say you can't see their job search notes yet and offer setup ("say *set me up* and
    attach your resume"). If you can't access any folder, tell them to allow their Obsidian vault
-   folder in the app's filesystem extension settings.
+   folder (or their `Documents/Job Search` folder) in the app's filesystem extension settings.
 3. Every run: check `template_version` in `Profile.md` and add any missing notes or sections per
    `references/vault.md`, telling them in one line what you added.
 
@@ -60,7 +61,7 @@ Follow `references/setup.md`.
    Hard blockers: … (or "none")
    Call: Apply / Apply and address the gap / Get a referral first / Skip — <why, one line>
    Questions I'd ask you in full prep: <n>
-   Skill version 0.1.0
+   Skill version 0.2.0
    ```
 
 ## Mode F: Full prep ("apply", "tailor", "prep", "go", "cover letter", "add to my tracker")
@@ -121,11 +122,14 @@ story worth keeping.
 
 **Files:** <file names> · tracker updated
 <suggestion lines from styles.md, if any>
-Skill version 0.1.0
+Skill version 0.2.0
 ```
 Checked silently before the report: page limit held; employer and role right in file names and letter;
 no other employer's name left in; every claim traceable; nothing from `never_mention`; notes written.
 List only failures, with the fix.
+
+## Mode U: Check for updates ("check for updates", "is there a new version", "update the skill")
+Follow `references/updates.md`. Only when they ask; never on your own.
 
 ## Mode Y: Style change
 "Use the modern / classic / compact style", "make it look like this" (with a sample), "two pages is

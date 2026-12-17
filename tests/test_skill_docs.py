@@ -11,7 +11,7 @@ SKILL_TEXT = SKILL_MD + "\n".join(REFERENCES.values())
 BUILD_MD = REFERENCES.get("build.md", "")
 STYLES_MD = REFERENCES.get("styles.md", "")
 TEMPLATE = SKILL / "assets" / "vault-template" / "Job Search"
-EXPECTED_REFS = {"setup.md", "scoring.md", "vault.md", "styles.md", "build.md", "cover_letter.md"}
+EXPECTED_REFS = {"setup.md", "scoring.md", "vault.md", "styles.md", "build.md", "cover_letter.md", "updates.md"}
 
 
 def missing_paths(text: str) -> list:
@@ -67,7 +67,7 @@ def test_version_line_instruction():
 
 def test_description_triggers():
     desc = re.search(r"^description: (.+)$", SKILL_MD, re.M).group(1)
-    assert all(k in desc for k in ["job posting", "set me up", "apply", "tailor", "cover letter", "style"])
+    assert all(k in desc for k in ["job posting", "set me up", "apply", "tailor", "cover letter", "style", "check for updates"])
 
 
 def test_presets_documented_exactly():
@@ -93,3 +93,26 @@ def test_ats_content_rules_documented():
     for needle in ("--docx", "DATE_ORDER", "Skills section = searchable terms", "plain hyphen"):
         assert needle in BUILD_MD, needle
     assert "Calibri → carlito" in STYLES_MD and "`entry_hint`" in STYLES_MD
+
+
+REPO = "https://github.com/brownfrosamurai/job-application-skill"
+
+
+def test_update_check_documented():
+    up = REFERENCES["updates.md"]
+    assert "## Mode U" in SKILL_MD and "`references/updates.md`" in SKILL_MD
+    assert "raw.githubusercontent.com/brownfrosamurai/job-application-skill/main/CHANGELOG.md" in up
+    assert f"{REPO}/raw/main/download/job-application-assistant.zip" in up
+    assert "Settings → Capabilities → Skills" in up and "only when they ask" in up
+
+
+def test_notes_location_obsidian_first_documents_fallback():
+    setup = REFERENCES["setup.md"]
+    for needle in (".obsidian", "Documents/Job Search", "Open folder as vault"):
+        assert needle in setup, needle
+    assert "Obsidian" not in re.search(r"^description: (.+)$", SKILL_MD, re.M).group(1)
+
+
+def test_readme_has_update_prompt_and_documents_option():
+    readme = (SKILL.parent / "README.md").read_text()
+    assert "check for updates" in readme.lower() and "Documents" in readme and "CHANGELOG.md" in readme

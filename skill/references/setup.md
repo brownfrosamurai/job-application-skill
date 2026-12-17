@@ -16,9 +16,18 @@ a scanned image, so I can't read its text") and ask for the Word version or anot
 have none, ask them to paste the text and continue with presets.
 
 ## 3. Create the notes
-Find where to put them (see "Finding their notes" in SKILL.md):
-- If the folder you can access is itself named `Job Search`, write the notes directly into it.
-- Otherwise create `Job Search/` in that folder.
+Obsidian is the preferred home (it shows the notes and tracker table nicely); a plain
+`Documents/Job Search` folder is the fallback. Decide from the folder(s) you can access:
+- **Named `Job Search`:** write the notes directly into it.
+- **An Obsidian vault** (it contains a `.obsidian` folder): create `Job Search/` inside it.
+- **Their Documents folder:** ask once: "Do you use Obsidian? It makes these notes easier to read.
+  If yes, connect your vault folder instead. If not, I'll make a `Job Search` folder here." On no,
+  create `Documents/Job Search` and suggest they connect only that folder next time (Claude then
+  sees just their job notes, not all their documents).
+- **Another folder you can't place:** ask whether it's their Obsidian vault; if not, use the
+  Documents fallback above.
+If they don't use Obsidian, add one line at the end of setup: "Want nicer reading later? Install
+Obsidian (free) and choose **Open folder as vault** on your Job Search folder. Nothing moves."
 Copy each note from `assets/vault-template/Job Search/` that doesn't exist yet. Never overwrite an
 existing note: fill in its empty parts instead.
 
