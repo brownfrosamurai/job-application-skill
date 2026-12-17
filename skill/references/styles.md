@@ -55,10 +55,27 @@ Start from classic, then set each field from `inspect_resume.py` facts:
 - `date_position`: `date_hint` (unknown → inline-right, and say so in the summary).
 - `section_order` and titles: the order of their headings.
 - `page_size`: `page_size` (other → from their country). `max_pages`: their page count (`pages`), at
-  most 2. If `pages` is null (Word files), use 1, or 2 if their resume text runs past about 700 words.
+  most 2 (follow their resume first; "Page length" below says when to suggest a change).
+  If `pages` is null (Word files), decide from years and length: under 5 years → 1; 5-9 years → 2 if their
+  resume text runs past about 750 words, else 1; 10+ years → 2 past about 600 words, else 1;
+  years unknown → 2 past about 700 words.
 - `contact_layout`: two-line if their contact block is two lines or has a portfolio line.
 Anything you set without a fact behind it, say in the summary ("I couldn't tell where your dates sit,
 so I put them at the end of each job line").
+
+## Page length
+Use their years of experience (`Profile.md`), not a fixed rule. Recruiter studies agree on bands:
+- **Under 5 years:** one page. Two pages reads as padding at this stage. If they're on two, suggest
+  `one-page` once; if one page overflows, cut (never offer a second page).
+- **5-9 years:** one page by default. A second page is fine when the posting is senior (lead,
+  manager, principal, 8+ years asked) or when fitting on one page would cut strong, relevant bullets.
+- **10+ years:** two pages is normal and often preferred. One page is still fine if it fits without
+  cutting what the posting asks for (a creative portfolio often does the persuading).
+- **Never three pages.** Page two must earn its place: a recruiter reads it only if page one is
+  strong, so the best material stays on page one, and a page two that's under a third full
+  (`LAST_PAGE_FILL` < 0.33) gets cut back to one page.
+The builder applies this when you pass `--years`: `PAGE_SUGGESTION: two-pages` (5+ years, one-page
+style, overflowed, fits on two), `one-page` (under 5 years on a two-page style) or `none`.
 
 ## Suggestions after a build (F6 and setup)
 Only when one would help, one or two sentences each, at most one per id, and never an id listed in
@@ -74,6 +91,12 @@ Only when one would help, one or two sentences each, at most one per id, and nev
   bullet: "It fits on one page at <pt>pt instead of <size>pt. Smaller text, or should I cut
   <bullet>?" If yes, rebuild with `--allow-shrink` (do not change `size_body` unless they want that
   every time).
+- `two-pages`: the builder printed `PAGE_SUGGESTION: two-pages`: "With <N> years of experience, a
+  second page is normal, and it would keep <strong bullet or role>. Two pages, or should I cut to
+  one?" If yes, build with `max_pages: 2` for this resume; set it in their style only if they want
+  two pages from now on.
+- `one-page`: the builder printed `PAGE_SUGGESTION: one-page`: "At <N> years, one page usually
+  works better: recruiters expect it early in a career. Want me to tighten it to one page?"
 If they say yes: build the alternative as an extra file (e.g. `..._OneColumn.pdf`) without changing
 their saved style, unless they ask to keep it ("use this from now on"), then save it and show the summary.
 If they say no: add the id to `declined` in `Resume Style.md`.

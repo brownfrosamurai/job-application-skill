@@ -92,7 +92,8 @@ named plainly, and the options (apply and address the gap in a letter / get a re
 **Ask which; build nothing until they answer.**
 
 **F6. Build.** Follow `references/build.md`: content JSON + their `Resume Style.md` →
-`scripts/build_resume.py`. Then make suggestions per `references/styles.md` (only when one would help,
+`scripts/build_resume.py`, passing `--years` from `Profile.md` so page length fits their experience
+(1 page under 5 years, 2 normal at 10+; "Page length" in `references/styles.md`). Then make suggestions per `references/styles.md` (only when one would help,
 never a declined one). Cover letter only if the posting asks for one or they want one
 (`references/cover_letter.md`). Offer each PDF as a download.
 

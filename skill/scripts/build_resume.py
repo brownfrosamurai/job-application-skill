@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a resume or cover letter PDF from a content JSON file and the user's style.
 
-  build_resume.py CONTENT.json STYLE.(yaml|md) OUT.pdf [--allow-shrink] [--text]
+  build_resume.py CONTENT.json STYLE.(yaml|md) OUT.pdf [--allow-shrink] [--text] [--years N]
 
 The style is the user's `Resume Style.md` note (or plain YAML). The builder keeps the style's own
 font size: if the content doesn't fit `max_pages`, it exits 2 and reports the size that would fit
@@ -10,7 +10,10 @@ they say yes). Fonts are bundled with the skill and must embed with a ToUnicode 
 (text a resume checker can't read). Bad content or style exits 4 with the key on stderr.
 
 Output lines: `Pages: ...`, `ATS_RISKS: ...`, and on exit 2 `FITS_AT_SMALLER: ...` and, for a
-two-column style, `SIDEBAR_OVERFLOW: ...`. --text also prints the extracted text (reading order).
+two-column style, `SIDEBAR_OVERFLOW: ...`. A one-page style that overflows also gets
+`FITS_ON_TWO_PAGES: yes|no`; a resume over one page gets `LAST_PAGE_FILL: 0.00-1.00` (how full the
+last page is). With --years (their years of experience) it adds `PAGE_SUGGESTION: one-page|two-pages|none`.
+--text also prints the extracted text (reading order).
 """
 from __future__ import annotations
 
@@ -18,7 +21,7 @@ import io
 import json
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional
 from xml.sax.saxutils import escape
 
@@ -35,7 +38,7 @@ from reportlab.platypus import (BaseDocTemplate, Frame, FrameBreak, HRFlowable, 
                                 PageTemplate, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from style import Style, StyleError, ats_risks, load_style  # noqa: E402
+from style import Style, StyleError, ats_risks, load_style, page_suggestion  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT_DIR = os.path.join(HERE, "..", "assets", "fonts")
@@ -60,6 +63,8 @@ class BuildResult:
     text: str
     fits_at: Optional[float] = None
     sidebar_overflow: Optional[list] = None
+    fits_on_two: Optional[bool] = None
+    last_page_fill: Optional[float] = None
 
 
 # ---------- fonts ----------
@@ -409,7 +414,7 @@ def build(content: dict, style: Style, allow_shrink: bool = False) -> BuildResul
             continue
         pdf = render(content, style, size, margin)
         if pdf_pages(pdf) <= style.max_pages:
-            return BuildResult(pdf, pdf_pages(pdf), size, margin, pdf_text(pdf))
+            return BuildResult(pdf, pdf_pages(pdf), size, margin, pdf_text(pdf), last_page_fill=last_page_fill(pdf))
     # Didn't fit: report the original size, and the largest smaller size that would fit.
     size, margin = style.size_body, 0.5
     over = sidebar_overflow(content, style, size, margin)
@@ -420,7 +425,30 @@ def build(content: dict, style: Style, allow_shrink: bool = False) -> BuildResul
             if not sidebar_overflow(content, style, s2, m2) and pdf_pages(render(content, style, s2, m2)) <= style.max_pages:
                 fits_at = s2
                 break
-    return BuildResult(pdf, pdf_pages(pdf), size, margin, pdf_text(pdf), fits_at, over or None)
+    fits_on_two = None
+    if style.max_pages == 1:
+        two = replace(style, max_pages=2)
+        fits_on_two = any(not sidebar_overflow(content, two, s2, m2) and pdf_pages(render(content, two, s2, m2)) <= 2
+                          for s2, m2 in [(style.size_body, 0.6), (style.size_body, 0.5)])
+    return BuildResult(pdf, pdf_pages(pdf), size, margin, pdf_text(pdf), fits_at, over or None, fits_on_two)
+
+
+def last_page_fill(pdf: bytes) -> Optional[float]:
+    """How full the last page is (0-1), measured from the lowest text on it; None for one page."""
+    reader = PdfReader(io.BytesIO(pdf))
+    if len(reader.pages) < 2:
+        return None
+    page = reader.pages[-1]
+    height = float(page.mediabox.height)
+    ys = []
+    page.extract_text(visitor_text=lambda text, cm, tm, *_: ys.append(cm[5] + tm[5]) if text.strip() else None)
+    if not ys:
+        return 0.0
+    first = reader.pages[0]
+    top_ys = []
+    first.extract_text(visitor_text=lambda text, cm, tm, *_: top_ys.append(cm[5] + tm[5]) if text.strip() else None)
+    full = max(top_ys) - min(top_ys)  # the first page is full, so its text span is the usable height
+    return round(min(1.0, max(0.0, (max(ys) - min(ys)) / full)), 2) if full > 0 else 1.0
 
 
 def render_ignoring_overflow(content, style, size, margin) -> bytes:
@@ -450,7 +478,16 @@ def ats_font_problems(pdf: bytes) -> list:
 def main(argv: list) -> int:
     flags = {a for a in argv if a.startswith("--")}
     args = [a for a in argv if not a.startswith("--")]
-    if len(args) != 3 or flags - {"--allow-shrink", "--text"}:
+    years = None
+    if "--years" in argv:
+        i = argv.index("--years")
+        try:
+            years = float(argv[i + 1])
+        except (IndexError, ValueError):
+            print("INPUT ERROR: --years needs a number, e.g. --years 7.5", file=sys.stderr)
+            return 4
+        args = [a for j, a in enumerate(argv) if not a.startswith("--") and j != i + 1]
+    if len(args) != 3 or flags - {"--allow-shrink", "--text", "--years"}:
         print(__doc__, file=sys.stderr)
         return 4
     content_path, style_path, out = args
@@ -478,6 +515,8 @@ def main(argv: list) -> int:
         print(f"FITS_AT_SMALLER: {result.fits_at if result.fits_at else 'none'}")
         if result.sidebar_overflow:
             print(f"SIDEBAR_OVERFLOW: {', '.join(result.sidebar_overflow)}")
+        if result.fits_on_two is not None:
+            print(f"FITS_ON_TWO_PAGES: {'yes' if result.fits_on_two else 'no'}")
         print("OVERFLOW: does not fit at the style's size. Cut per references/build.md, or offer the smaller size.")
         code = 2
     else:
@@ -485,6 +524,10 @@ def main(argv: list) -> int:
         if bad:
             print(f"ATS FONT PROBLEM: {', '.join(bad)} not embedded with a ToUnicode map. Do not send this PDF.")
             code = 3
+    if result.last_page_fill is not None:
+        print(f"LAST_PAGE_FILL: {result.last_page_fill:.2f}")
+    if years is not None and content["kind"] == "resume":
+        print(f"PAGE_SUGGESTION: {page_suggestion(years, style.max_pages, result.fits_on_two) or 'none'}")
     if "--text" in flags:
         print("---- extracted text (reading order) ----")
         print(result.text)

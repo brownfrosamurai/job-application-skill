@@ -130,3 +130,31 @@ def test_skills_layout_none_keeps_other_labeled_sections():
     c = with_section(BASIC, {"id": "languages", "title": "Languages", "type": "labeled", "items": [["French", "fluent"]]})
     t = build(c, Style(skills_layout="none")).text
     assert "LANGUAGES" in t and "SKILLS" not in t
+
+
+# --- page length by years of experience ---
+def test_overflow_reports_fits_on_two_pages_and_suggestion(tmp_path):
+    p = run_cli(LONG, "base: classic", tmp_path, "--years", "11")
+    assert p.returncode == 2
+    assert "FITS_ON_TWO_PAGES: yes" in p.stdout and "PAGE_SUGGESTION: two-pages" in p.stdout
+
+
+def test_early_career_overflow_gets_no_two_page_suggestion(tmp_path):
+    p = run_cli(LONG, "base: classic", tmp_path, "--years", "3")
+    assert p.returncode == 2 and "PAGE_SUGGESTION: none" in p.stdout
+
+
+def test_two_page_build_reports_last_page_fill(tmp_path):
+    p = run_cli(LONG, "base: classic\nmax_pages: 2", tmp_path)
+    assert p.returncode == 0
+    fill = float(next(l for l in p.stdout.splitlines() if l.startswith("LAST_PAGE_FILL:")).split()[1])
+    assert 0 < fill < 1
+
+
+def test_early_career_on_two_pages_suggests_one(tmp_path):
+    p = run_cli(LONG, "base: classic\nmax_pages: 2", tmp_path, "--years", "2")
+    assert "PAGE_SUGGESTION: one-page" in p.stdout
+
+
+def test_bad_years_exit_4(tmp_path):
+    assert run_cli(BASIC, "base: classic", tmp_path, "--years", "lots").returncode == 4

@@ -3,7 +3,9 @@
 1. Write the content JSON (schema below) to a file in your working folder.
 2. Save their style: write the text of `Resume Style.md` to a file next to it (the builder reads the
    yaml block straight from the note).
-3. Run `python3 <skill folder>/scripts/build_resume.py content.json style.md <File name>.pdf`.
+3. Run `python3 <skill folder>/scripts/build_resume.py content.json style.md "<File name>.pdf" --years <N>`,
+   where N is their years of experience from `Profile.md` (`years_experience` plus the time since
+   `years_as_of`). Leave `--years` out only if `Profile.md` has no years.
 4. Offer the PDF as a download. If the filesystem connection can save PDFs into their vault, also
    save it to `Job Search/Job Postings/` and say so.
 
@@ -36,8 +38,13 @@ Cover letter:
 ```
 
 ## What the exit codes mean
-- **Exit 0:** done. Read `ATS_RISKS` and make suggestions per `references/styles.md`.
-- **Exit 2:** it doesn't fit `max_pages` at their size. Cut in this order, then rebuild once:
+- **Exit 0:** done. Read `ATS_RISKS` and `PAGE_SUGGESTION` and make suggestions per
+  `references/styles.md`. On a two-page resume, `LAST_PAGE_FILL` under 0.33 means page two is
+  mostly empty: cut back to one page (below) instead of sending a near-empty second page.
+- **Exit 2:** it doesn't fit `max_pages` at their size. A one-page style also prints
+  `FITS_ON_TWO_PAGES: yes|no`, and with `--years` a `PAGE_SUGGESTION`. If it says `two-pages`, offer
+  that first (see "Page length" in `references/styles.md`) instead of cutting strong bullets.
+  Otherwise cut in this order, then rebuild once:
   1. older or least relevant roles down to one bullet; 2. the weakest bullet in each remaining role;
   3. tighten wording or merge two related bullets; 4. drop a projects or extra section that carries no
   requirement. Never cut a fact by making it vaguer. If it still doesn't fit, or cutting would lose a

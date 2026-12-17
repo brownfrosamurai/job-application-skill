@@ -80,3 +80,10 @@ def test_presets_documented_exactly():
 
 def test_docx_page_count_rule_documented():
     assert "pages" in REFERENCES["setup.md"] and "pages` is null" in STYLES_MD
+
+
+def test_page_length_rules_documented():
+    for needle in ("`one-page`", "`two-pages`", "## Page length", "LAST_PAGE_FILL"):
+        assert needle in STYLES_MD, needle
+    for needle in ("--years", "FITS_ON_TWO_PAGES", "PAGE_SUGGESTION", "LAST_PAGE_FILL"):
+        assert needle in BUILD_MD, needle

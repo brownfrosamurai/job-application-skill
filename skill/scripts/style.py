@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import asdict, dataclass, field, fields
+from typing import Optional
 
 import yaml
 
@@ -137,3 +138,38 @@ def file_name(kind: str, last_name: str, employer: str) -> str:
     label = {"resume": "Resume", "letter": "CoverLetter"}[kind]
     parts = [p for p in (_slug(last_name), label, _slug(employer)) if p]
     return "_".join(parts) + ".pdf"
+
+
+# ---------- page length by years of experience ----------
+# Recruiter studies and hiring guides agree on bands: under 5 years, one page; 5-9 years, one page
+# unless strong, relevant content would have to be cut; 10+ years, two pages is normal. See
+# references/styles.md ("Page length").
+
+def experience_band(years) -> Optional[str]:
+    if years is None:
+        return None
+    if years < 5:
+        return "early"
+    return "mid" if years < 10 else "senior"
+
+
+def default_max_pages(years, pages: Optional[int], words: int) -> int:
+    """max_pages for a new style: their resume's own page count when known, else from years and length."""
+    if pages:
+        return min(max(int(pages), 1), 2)
+    threshold = {"early": None, "mid": 750, "senior": 600, None: 700}[experience_band(years)]
+    return 2 if threshold is not None and words > threshold else 1
+
+
+def page_suggestion(years, max_pages: int, fits_on_two: Optional[bool]) -> Optional[str]:
+    """Suggestion id for page length, or None.
+
+    fits_on_two: None when the resume fit max_pages; True/False when a one-page resume overflowed and
+    would (or wouldn't) fit on two pages at the style's own size.
+    """
+    band = experience_band(years)
+    if band == "early" and max_pages == 2:
+        return "one-page"
+    if band in ("mid", "senior") and max_pages == 1 and fits_on_two:
+        return "two-pages"
+    return None
