@@ -3,7 +3,8 @@
 1. Write the content JSON (schema below) to a file in your working folder.
 2. Save their style: write the text of `Resume Style.md` to a file next to it (the builder reads the
    yaml block straight from the note).
-3. Run `python3 <skill folder>/scripts/build_resume.py content.json style.md "<File name>.pdf" --years <N> --docx "<File name>.docx"`,
+3. Run `python3 <skill folder>/scripts/build_resume.py content.json style.md "<File name>.pdf" --years <N>`,
+   adding `--docx "<File name>.docx"` when they chose Word or both,
    where N is their years of experience from `Profile.md` (`years_experience` plus the time since
    `years_as_of`). Leave `--years` out only if `Profile.md` has no years.
 4. Offer the PDF as a download. If the filesystem connection can save PDFs into their notes folder, also
@@ -38,10 +39,12 @@ Cover letter:
 ```
 
 ## PDF or Word
-Build both: the `--docx` copy has the same content (one column, no tables, contact details in the
-body, dates on a right tab stop, their font name). Tell them which to upload: the posting's asked
-format first; otherwise Word for online portals (Taleo and iCIMS read Word most reliably) and the
-PDF for email or portals that say PDF. Word sets its own page count: ask them to open it once and
+Hand over what they chose in F3 (or their saved `output_format`). The builder always makes the PDF,
+because it measures the page fit; with `--docx` it also writes a Word copy with the same content
+(one column, no tables, contact details in the body, dates on a right tab stop, their font name).
+If they chose Word only, build the PDF in your working folder and offer just the Word file. Your
+recommendation when asked: the posting's format first; otherwise Word for online application forms
+(Taleo and iCIMS read Word most reliably) and PDF for email or portals that say PDF. Word sets its own page count: ask them to open it once and
 check it ends where the PDF does. A cover letter gets the PDF only unless they ask.
 
 ## Content rules that application systems rely on

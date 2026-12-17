@@ -39,6 +39,7 @@ class Style:
     skills_layout: str = "labeled-lines"
     date_position: str = "inline-right"
     entry_layout: str = "one-line"
+    output_format: str = "ask"  # which file(s) to hand over: ask each time, or their saved choice
     bullet_char: str = "•"
     contact_layout: str = "one-line"
     declined: list = field(default_factory=list)
@@ -57,6 +58,7 @@ CHOICES = {
     "skills_layout": ("labeled-lines", "comma-list", "none"),
     "date_position": ("inline-right", "own-line", "left-column"),
     "entry_layout": ("one-line", "two-line"),
+    "output_format": ("ask", "pdf", "docx", "both"),
     "contact_layout": ("one-line", "two-line"),
 }
 RANGES = {"sidebar_width": (0.25, 0.40), "size_body": (9.0, 12.0)}

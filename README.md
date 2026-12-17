@@ -3,7 +3,7 @@
 A Claude skill that helps anyone, in any field, apply for jobs:
 
 - **Quick check:** paste a job posting, get a fit score out of 100, red flags and a recommendation.
-- **Full prep:** a few focused questions, then a tailored resume (PDF and Word) in *your own* resume style, an optional cover letter, and your job-search notes kept up to date.
+- **Full prep:** a few focused questions, then a tailored resume (PDF, Word or both: it asks) in *your own* resume style, an optional cover letter, and your job-search notes kept up to date.
 - **Style changes:** keep your look, switch to a built-in style, or match a sample.
 
 It runs in the **Claude desktop app** (Free or paid plan) and keeps your notes on your computer: in **Obsidian** (recommended, free) or a plain folder in Documents. It never invents experience: every line on your resume comes from your notes or something you confirm.

@@ -22,6 +22,7 @@ they say yes. Show changes as a short plain-words summary, never as YAML.
 | `skills_layout` | labeled-lines, comma-list, none | "Label: items" lines / one list / no skills section |
 | `date_position` | inline-right, own-line, left-column | dates at the end of the job line / on their own line / in a left column |
 | `entry_layout` | one-line, two-line | "Company \| Title \| Place \| Dates" on one line / company and place with dates flush right, then the title on the next line |
+| `output_format` | ask, pdf, docx, both | ask before each build, or always hand over that file type |
 | `bullet_char` | one character | the bullet symbol |
 | `contact_layout` | one-line, two-line | contact details on one line, or portfolio on a second line |
 | `declined` | list of suggestion ids | suggestions they said no to; never make them again |

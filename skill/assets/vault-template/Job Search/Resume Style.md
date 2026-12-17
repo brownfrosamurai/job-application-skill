@@ -30,6 +30,7 @@ show_summary: true
 skills_layout: labeled-lines
 date_position: inline-right
 entry_layout: one-line
+output_format: ask
 bullet_char: •
 contact_layout: one-line
 declined: []

@@ -120,3 +120,9 @@ def test_readme_has_update_prompt_and_documents_option():
 
 def test_empty_job_link_fallback_documented():
     assert "if the link comes back empty, paste the posting text" in SKILL_MD.lower()
+
+
+def test_format_question_documented():
+    for needle in ("PDF, Word or both?", "`output_format`", "always PDF"):
+        assert needle in SKILL_MD, needle
+    assert "output_format" in BUILD_MD

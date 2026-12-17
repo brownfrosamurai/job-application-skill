@@ -2,12 +2,12 @@
 name: job-application-assistant
 description: Job application assistant for any field, working from the user's "Job Search" notes folder. Use when they paste, link or attach a job posting, say "set me up", "apply", "tailor my resume", "prep", "write a cover letter", "add this to my tracker", "check for updates", or want to change their resume style ("use the modern style", "make it look like this"). Default for a bare job posting is a quick check (fit score, red flags, apply or not).
 metadata:
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 
 # Job Application Assistant
 
-Version 0.2.1. End every report with the line `Skill version 0.2.1`.
+Version 0.2.2. End every report with the line `Skill version 0.2.2`.
 
 ## Rule zero: never fabricate
 Every claim on a resume or letter must trace to `Master Resume.md`, `Fact Bank.md`, or something the
@@ -65,7 +65,7 @@ Follow `references/setup.md`.
    Hard blockers: … (or "none")
    Call: Apply / Apply and address the gap / Get a referral first / Skip — <why, one line>
    Questions I'd ask you in full prep: <n>
-   Skill version 0.2.1
+   Skill version 0.2.2
    ```
 
 ## Mode F: Full prep ("apply", "tailor", "prep", "go", "cover letter", "add to my tracker")
@@ -84,6 +84,10 @@ the tracker row's Next Action now. A gap the Fact Bank already answers is not a 
 ("The posting wants a PMP. Your notes show you ran the remediation program. Do you hold the PMP, or are
 you studying for it?"). A "yes" needs the what/where/number before you can use it. Vague = still open.
 No closeable gaps → skip to F4.
+**File format:** unless `output_format` in `Resume Style.md` is already pdf, docx or both, add one
+line to this round (never a round of its own): "PDF, Word or both? I'd go with <the posting's
+format; else Word for an online application form, PDF for email>. Say 'always PDF' (or Word, or
+both) and I'll stop asking." Save an "always" answer as `output_format`.
 **Right after their answers,** append each confirmed fact to `Fact Bank.md` (format in
 `references/vault.md`), so nothing is asked twice even if this run is cut off.
 
@@ -97,10 +101,10 @@ named plainly, and the options (apply and address the gap in a letter / get a re
 **Ask which; build nothing until they answer.**
 
 **F6. Build.** Follow `references/build.md`: content JSON + their `Resume Style.md` →
-`scripts/build_resume.py` (PDF plus a Word copy with `--docx`), passing `--years` from `Profile.md` so page length fits their experience
+`scripts/build_resume.py` (add `--docx` when they chose Word or both), passing `--years` from `Profile.md` so page length fits their experience
 (1 page under 5 years, 2 normal at 10+; "Page length" in `references/styles.md`). Then make suggestions per `references/styles.md` (only when one would help,
 never a declined one). Cover letter only if the posting asks for one or they want one
-(`references/cover_letter.md`). Offer each PDF as a download.
+(`references/cover_letter.md`). Offer only the file(s) they chose as downloads.
 
 **F7. Write back** (`references/vault.md`): update the tracker row (score, what was confirmed, next
 step), one `## Tailored versions` line in `Master Resume.md`, a `Stories.md` starter if they told a
@@ -126,7 +130,7 @@ story worth keeping.
 
 **Files:** <file names> · tracker updated
 <suggestion lines from styles.md, if any>
-Skill version 0.2.1
+Skill version 0.2.2
 ```
 Checked silently before the report: page limit held; employer and role right in file names and letter;
 no other employer's name left in; every claim traceable; nothing from `never_mention`; notes written.

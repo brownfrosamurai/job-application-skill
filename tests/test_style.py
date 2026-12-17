@@ -101,3 +101,11 @@ def test_default_pages_for_word_files_uses_years(years, words, expected):
 ])
 def test_page_suggestion(years, max_pages, fits_on_two, expected):
     assert page_suggestion(years, max_pages, fits_on_two) == expected
+
+
+def test_output_format_field():
+    assert load_style("").output_format == "ask"
+    for v in ("pdf", "docx", "both"):
+        assert load_style(f"output_format: {v}").output_format == v
+    with pytest.raises(StyleError):
+        load_style("output_format: rtf")

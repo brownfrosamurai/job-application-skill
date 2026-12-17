@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-16
+
+- Asks whether you want your resume as a PDF, a Word file or both (with a recommendation), in the same round as its other questions. Say "always PDF" (or Word, or both) to stop being asked.
+
 ## 0.2.1 - 2026-12-16
 
 - If a job link loads empty (common on Workday, Oracle and LinkedIn pages), the skill asks you to paste the posting text instead of guessing.
