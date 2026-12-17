@@ -39,6 +39,10 @@ find "$STAGE" -name '.DS_Store' -delete
 SIZE=$(wc -c < "$ZIP" | tr -d ' ')
 [ "$SIZE" -lt 8388608 ] || fail "$ZIP is $SIZE bytes (limit 8 MB)"
 echo "Built $ZIP ($SIZE bytes)"
+# The README links to download/job-application-assistant.zip on main: keep it in step with the release.
+mkdir -p download
+cp "$ZIP" download/job-application-assistant.zip
+echo "Refreshed download/job-application-assistant.zip (commit and push it so the README link serves it)"
 
 if [ "$DRY" = 1 ]; then
   echo "Dry run: not tagging or publishing."

@@ -6,8 +6,8 @@ You need: a Mac, the **Claude desktop app** (signed in), and **Obsidian** (free)
    (e.g. "Notes") and keep it in your **Documents** folder.
 2. **Turn on code execution in Claude.** Claude desktop app → **Settings → Capabilities** → turn on
    **Code execution and file creation**.
-3. **Add the skill.** Download `job-application-assistant-<version>.zip` from this repo's
-   **Releases** page (don't unzip it). Claude → **Settings → Capabilities → Skills** → **Upload
+3. **Add the skill.** Download [job-application-assistant.zip](https://github.com/brownfrosamurai/job-application-skill/raw/main/download/job-application-assistant.zip)
+   (don't unzip it). Claude → **Settings → Capabilities → Skills** → **Upload
    skill** → choose the zip. Make sure it's switched on.
 4. **Let Claude see your notes.** Claude → **Settings → Extensions** → install the **Filesystem**
    extension → add your Obsidian vault folder (the whole vault, e.g. `Documents/Notes`) as an

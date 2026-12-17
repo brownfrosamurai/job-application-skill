@@ -1,6 +1,6 @@
 # Update the Job Application Assistant
 
-1. Download the newest `job-application-assistant-<version>.zip` from this repo's **Releases** page.
+1. Download the newest [job-application-assistant.zip](https://github.com/brownfrosamurai/job-application-skill/raw/main/download/job-application-assistant.zip).
 2. Claude desktop app → **Settings → Capabilities → Skills** → remove the old
    **job-application-assistant** → **Upload skill** → choose the new zip.
 3. That's it. Your notes in Obsidian stay as they are; the new version adds anything it needs and

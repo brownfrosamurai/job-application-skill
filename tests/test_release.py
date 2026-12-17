@@ -81,3 +81,8 @@ def test_version_lines_must_match(tmp_path):
                    env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
                         "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"})
     assert dry_run(repo).returncode == 1
+
+
+def test_dry_run_refreshes_download_copy(released):
+    download = released.parent.parent / "download" / "job-application-assistant.zip"
+    assert download.is_file() and download.read_bytes() == released.read_bytes()
