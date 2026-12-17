@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-16
+
+- If a job link loads empty (common on Workday, Oracle and LinkedIn pages), the skill asks you to paste the posting text instead of guessing.
+
 ## 0.2.0 - 2026-12-16
 
 - "Check for updates": tells you if a newer version is out, what changed, and how to install it.

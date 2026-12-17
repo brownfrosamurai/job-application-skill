@@ -2,12 +2,12 @@
 name: job-application-assistant
 description: Job application assistant for any field, working from the user's "Job Search" notes folder. Use when they paste, link or attach a job posting, say "set me up", "apply", "tailor my resume", "prep", "write a cover letter", "add this to my tracker", "check for updates", or want to change their resume style ("use the modern style", "make it look like this"). Default for a bare job posting is a quick check (fit score, red flags, apply or not).
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Job Application Assistant
 
-Version 0.2.0. End every report with the line `Skill version 0.2.0`.
+Version 0.2.1. End every report with the line `Skill version 0.2.1`.
 
 ## Rule zero: never fabricate
 Every claim on a resume or letter must trace to `Master Resume.md`, `Fact Bank.md`, or something the
@@ -50,6 +50,10 @@ when the builder says it didn't fit. Keep reports to the templates below.
 Follow `references/setup.md`.
 
 ## Mode Q: Quick check (default for a pasted, linked or attached posting)
+0. A link: open it. Many job sites (Workday, Oracle, Taleo, LinkedIn) load the posting with
+   JavaScript or behind a login, so the page can come back empty or with no duties and requirements.
+   Then don't guess from the title. Tell them: "That page came back empty for me. If the link comes back
+   empty, paste the posting text here (or attach a PDF or screenshot of it)."
 1. Search the tracker for the employer. If a row exists, say so and show its status first.
 2. Read `Profile.md` and `Master Resume.md`; search `Fact Bank.md` for the posting's 5-8 core terms.
 3. Score with `references/scoring.md`.
@@ -61,7 +65,7 @@ Follow `references/setup.md`.
    Hard blockers: … (or "none")
    Call: Apply / Apply and address the gap / Get a referral first / Skip — <why, one line>
    Questions I'd ask you in full prep: <n>
-   Skill version 0.2.0
+   Skill version 0.2.1
    ```
 
 ## Mode F: Full prep ("apply", "tailor", "prep", "go", "cover letter", "add to my tracker")
@@ -122,7 +126,7 @@ story worth keeping.
 
 **Files:** <file names> · tracker updated
 <suggestion lines from styles.md, if any>
-Skill version 0.2.0
+Skill version 0.2.1
 ```
 Checked silently before the report: page limit held; employer and role right in file names and letter;
 no other employer's name left in; every claim traceable; nothing from `never_mention`; notes written.

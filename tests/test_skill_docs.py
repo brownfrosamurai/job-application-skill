@@ -116,3 +116,7 @@ def test_notes_location_obsidian_first_documents_fallback():
 def test_readme_has_update_prompt_and_documents_option():
     readme = (SKILL.parent / "README.md").read_text()
     assert "check for updates" in readme.lower() and "Documents" in readme and "CHANGELOG.md" in readme
+
+
+def test_empty_job_link_fallback_documented():
+    assert "if the link comes back empty, paste the posting text" in SKILL_MD.lower()
