@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import json
 import subprocess
 import sys
@@ -135,3 +137,18 @@ def test_docx_header_text_included():
 
 def test_docx_pages_unknown():
     assert inspect_resume(fixture_docx()).pages is None
+
+
+def test_docx_pages_from_word_metadata(tmp_path):
+    import shutil, zipfile
+    src = fixture_docx()
+    dst = tmp_path / "with-pages.docx"
+    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w") as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == "docProps/app.xml":
+                words = len(inspect_resume(src).text.split())
+                data = re.sub(rb"<Pages>\d+</Pages>", b"<Pages>2</Pages>", data)
+                data = re.sub(rb"<Words>\d+</Words>", f"<Words>{words}</Words>".encode(), data)
+            zout.writestr(item, data)
+    assert inspect_resume(str(dst)).pages == 2

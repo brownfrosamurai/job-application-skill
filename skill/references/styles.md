@@ -56,7 +56,7 @@ Start from classic, then set each field from `inspect_resume.py` facts:
 - `section_order` and titles: the order of their headings.
 - `page_size`: `page_size` (other → from their country). `max_pages`: their page count (`pages`), at
   most 2 (follow their resume first; "Page length" below says when to suggest a change).
-  If `pages` is null (Word files), decide from years and length: under 5 years → 1; 5-9 years → 2 if their
+  If `pages` is null (some Word files), decide from years and length: under 5 years → 1; 5-9 years → 2 if their
   resume text runs past about 750 words, else 1; 10+ years → 2 past about 600 words, else 1;
   years unknown → 2 past about 700 words.
 - `contact_layout`: two-line if their contact block is two lines or has a portfolio line.

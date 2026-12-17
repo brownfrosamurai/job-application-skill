@@ -242,13 +242,28 @@ def pdf_gutter(page):
 
 # ---------- DOCX ----------
 
+def _word_saved_pages(path: str, words: int):
+    """The page count Word saved in docProps/app.xml, trusted only when Word's saved word count
+    matches the text (within 15%): templates and other apps leave stale placeholder values."""
+    import zipfile
+    try:
+        with zipfile.ZipFile(path) as z:
+            app = z.read("docProps/app.xml").decode("utf-8", "replace")
+    except Exception:
+        return None
+    pages, saved = re.search(r"<Pages>(\d+)</Pages>", app), re.search(r"<Words>(\d+)</Words>", app)
+    if not (pages and saved and words) or int(pages.group(1)) < 1:
+        return None
+    return int(pages.group(1)) if abs(int(saved.group(1)) - words) <= words * 0.15 else None
+
+
 def inspect_docx(path: str) -> Facts:
     try:
         from docx import Document
         doc = Document(path)
     except Exception:
         return Facts(readable=False, reason="file could not be opened")
-    facts = Facts(pages=None)  # Word files have no fixed page count until rendered
+    facts = Facts(pages=None)  # Word files have no fixed page count until rendered; see _word_saved_pages
     sec = doc.sections[0]
     if sec.page_width and sec.page_height:
         facts.page_size = page_size_name(sec.page_width.inches, sec.page_height.inches)
@@ -277,6 +292,7 @@ def inspect_docx(path: str) -> Facts:
             seen_cells.add(key)
             texts.append(p.text)
     facts.text = "\n".join(texts)
+    facts.pages = _word_saved_pages(path, len(facts.text.split()))
     xml = doc.element.xml
     if len(facts.text.split()) < 50 and "txbxContent" in xml:
         return Facts(readable=False, reason="text is inside text boxes", page_size=facts.page_size)
