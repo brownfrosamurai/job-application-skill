@@ -95,3 +95,15 @@ def test_dry_run_lists_assets_and_checksum(tmp_path):
     assert p.returncode == 0, p.stdout
     assert "Assets: " in p.stdout and "job-application-assistant.zip" in p.stdout
     assert re.search(r"SHA-256: [0-9a-f]{64}", p.stdout)
+
+
+# --- security fixes (v0.2.4) ---
+def test_git_ignored_files_inside_skill_never_ship(tmp_path):
+    repo = make_repo(tmp_path)
+    (repo / "skill" / ".privacy-denylist").write_text("private term\n")
+    (repo / "skill" / ".superpowers").mkdir()
+    (repo / "skill" / ".superpowers" / "notes.md").write_text("scratch\n")
+    p = dry_run(repo)
+    assert p.returncode == 0, p.stdout + p.stderr
+    names = zip_names(repo / "dist" / f"job-application-assistant-{VERSION}.zip")
+    assert not any(".privacy-denylist" in n or ".superpowers" in n for n in names)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4 - 2026-12-16
+
+Security fixes:
+- Saved job postings show as plain text in your notes: images, embeds or hidden code in a posting no longer load when you open the note.
+- Posting note names are cleaned, so an odd employer or job title can't put a note outside your `Job Postings` folder.
+- Release downloads contain only the skill's published files, never stray local files.
+
 ## 0.2.3 - 2026-12-16
 
 Security fixes:

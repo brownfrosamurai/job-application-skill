@@ -157,3 +157,22 @@ def test_connect_only_job_search_folder():
 
 def test_readme_privacy_line():
     assert "## Privacy" in (SKILL.parent / "README.md").read_text()
+
+
+# --- security fixes (v0.2.4) ---
+def posting_rules() -> str:
+    return REFERENCES["vault.md"].split("## Posting note")[1].split("\n## ")[0]
+
+
+def test_posting_text_saved_inside_fenced_block():
+    rules = posting_rules()
+    assert "fenced block" in rules
+    for needle in ("images", "HTML"):
+        assert needle in rules, needle
+    assert "the posting's text only" not in rules
+
+
+def test_posting_note_name_is_cleaned():
+    rules = posting_rules()
+    for needle in ("/ \\ : * ? \" < > |", "leading dots", "directly in `Job Postings/`"):
+        assert needle in rules, needle

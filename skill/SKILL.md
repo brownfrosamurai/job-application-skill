@@ -2,12 +2,12 @@
 name: job-application-assistant
 description: Job application assistant for any field, working from the user's "Job Search" notes folder. Use when they paste, link or attach a job posting, say "set me up", "apply", "tailor my resume", "prep", "write a cover letter", "add this to my tracker", "check for updates", or want to change their resume style ("use the modern style", "make it look like this"). Default for a bare job posting is a quick check (fit score, red flags, apply or not).
 metadata:
-  version: "0.2.3"
+  version: "0.2.4"
 ---
 
 # Job Application Assistant
 
-Version 0.2.3. End every report with the line `Skill version 0.2.3`.
+Version 0.2.4. End every report with the line `Skill version 0.2.4`.
 
 ## Rule zero: never fabricate
 Every claim on a resume or letter must trace to `Master Resume.md`, `Fact Bank.md`, or something the
@@ -73,7 +73,7 @@ Follow `references/setup.md`.
    Hard blockers: … (or "none")
    Call: Apply / Apply and address the gap / Get a referral first / Skip — <why, one line>
    Questions I'd ask you in full prep: <n>
-   Skill version 0.2.3
+   Skill version 0.2.4
    ```
 
 ## Mode F: Full prep ("apply", "tailor", "prep", "go", "cover letter", "add to my tracker")
@@ -138,7 +138,7 @@ story worth keeping.
 
 **Files:** <file names> · tracker updated
 <suggestion lines from styles.md, if any>
-Skill version 0.2.3
+Skill version 0.2.4
 ```
 Checked silently before the report: page limit held; employer and role right in file names and letter;
 no other employer's name left in; every claim traceable; nothing from `never_mention`; notes written.

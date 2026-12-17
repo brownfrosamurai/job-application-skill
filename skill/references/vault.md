@@ -5,8 +5,16 @@ never delete or rename a note, and never touch text they wrote by hand except wh
 They edit these notes too.
 
 ## Posting note: `Job Postings/<Employer> - <Role>.md`
-- New: the posting's text only, no added headings. Put the link on the first line if there is one.
-- Exists with different text: append `---`, `Re-fetched <YYYY-MM-DD>`, then the new text. Never overwrite.
+- **Name:** take `<Employer>` and `<Role>` from the posting, remove `/ \ : * ? " < > |`, line breaks
+  and any leading dots, and keep each under 60 characters. The note always goes
+  directly in `Job Postings/`, never in a folder the name suggests. Use the same name in the
+  tracker's Posting link.
+- New: the link on the first line if there is one, then the posting's text in a fenced block (open
+  and close it with one more backtick than the longest run of backticks in the posting, at least
+  three), no added headings. Obsidian then shows it as plain text: no images, HTML or embeds from
+  the posting load when they open the note.
+- Exists with different text: append `---`, `Re-fetched <YYYY-MM-DD>`, then the new text in a fenced
+  block the same way. Never overwrite.
 
 ## Tracker: `Applications Tracker.md`
 Columns: `Employer | Role | Date Applied | Status | Posting | Next Action | Follow-up Date`.

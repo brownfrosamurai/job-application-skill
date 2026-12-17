@@ -32,7 +32,9 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p dist
 ZIP="dist/job-application-assistant-$VERSION.zip"
 rm -f "$ZIP"
-cp -R skill "$STAGE/job-application-assistant"
+# Only committed files ship: git-ignored files in skill/ (a .privacy-denylist, scratch notes) never do.
+mkdir -p "$STAGE/job-application-assistant"
+git archive --format=tar HEAD:skill | tar -x -C "$STAGE/job-application-assistant"
 find "$STAGE" -name '__pycache__' -type d -prune -exec rm -rf {} +
 find "$STAGE" -name '.DS_Store' -delete
 (cd "$STAGE" && zip -rqX "$OLDPWD/$ZIP" job-application-assistant)
