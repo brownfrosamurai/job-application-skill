@@ -52,8 +52,8 @@ Follow `references/setup.md`.
 ## Mode Q: Quick check (default for a pasted, linked or attached posting)
 0. A link: open it. Many job sites (Workday, Oracle, Taleo, LinkedIn) load the posting with
    JavaScript or behind a login, so the page can come back empty or with no duties and requirements.
-   Then don't guess from the title. Tell them: "That page came back empty for me. If the link comes back
-   empty, paste the posting text here (or attach a PDF or screenshot of it)."
+   Then don't guess from the title. Tell them: "That page came back empty for me.
+   If the link comes back empty, paste the posting text here (or attach a PDF or screenshot of it)."
 1. Search the tracker for the employer. If a row exists, say so and show its status first.
 2. Read `Profile.md` and `Master Resume.md`; search `Fact Bank.md` for the posting's 5-8 core terms.
 3. Score with `references/scoring.md`.
